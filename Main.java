@@ -6,33 +6,25 @@ import java.util.Arrays;
 import javax.crypto.SecretKey;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
+import javax.swing.border.TitledBorder;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
 public class Main extends JFrame {
 
-    // ==========================================
-    // 1. VARIABLES Y COMPONENTES
-    // ==========================================
-
     private JComboBox<String> algoritmoBox;
     private JComboBox<String> modoBox;
 
-    private JLabel archivoLabel;
+    private JLabel imagenLabel;
     private JLabel estadoLabel;
-    private JLabel imagenPlaceholder;
+    private JLabel informacionLabel;
 
     private File imagenSeleccionada;
     private BufferedImage imagenActual;
 
-    // ==========================================
-    // 2. CONSTRUCTOR
-    // ==========================================
-
     public Main() {
-
         setTitle("ImageCrypt - Cifrador de Imagenes");
         setSize(900, 700);
-        setMinimumSize(new Dimension(900, 700));
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
         setResizable(false);
 
@@ -40,266 +32,195 @@ public class Main extends JFrame {
     }
 
     // ==========================================
-    // 3. CONSTRUIR INTERFAZ
+    // 1. CONSTRUIR INTERFAZ
     // ==========================================
 
     private void construirInterfaz() {
 
-        setLayout(new BorderLayout());
+        JPanel principal = new JPanel(
+                new BorderLayout(15, 15)
+        );
 
-        // ---------- ENCABEZADO ----------
-
-        JPanel encabezado = new JPanel();
-
-        encabezado.setBackground(new Color(25, 35, 55));
-        encabezado.setPreferredSize(new Dimension(850, 90));
-        encabezado.setLayout(new GridLayout(2, 1));
+        principal.setBorder(
+                new EmptyBorder(20, 20, 20, 20)
+        );
 
         JLabel titulo = new JLabel(
-            "IMAGECRYPT",
-            SwingConstants.CENTER
+                "IMAGECRYPT - CIFRADOR DE IMAGENES",
+                SwingConstants.CENTER
         );
 
-        titulo.setForeground(Color.WHITE);
-        titulo.setFont(new Font("Arial", Font.BOLD, 27));
-
-        JLabel subtitulo = new JLabel(
-            "Cifrador de imagenes por bloques",
-            SwingConstants.CENTER
+        titulo.setFont(
+                new Font("Arial", Font.BOLD, 23)
         );
 
-        subtitulo.setForeground(new Color(180, 195, 215));
-        subtitulo.setFont(new Font("Arial", Font.PLAIN, 14));
-
-        encabezado.add(titulo);
-        encabezado.add(subtitulo);
-
-        add(encabezado, BorderLayout.NORTH);
-
-        // ---------- PANEL CENTRAL ----------
+        principal.add(titulo, BorderLayout.NORTH);
 
         JPanel contenido = new JPanel(
-            new GridLayout(1, 2, 20, 0)
+                new BorderLayout(15, 15)
         );
 
-        contenido.setBackground(new Color(240, 243, 248));
+        // Panel de configuracion
 
-        contenido.setBorder(
-            new EmptyBorder(25, 25, 25, 25)
+        JPanel configuracion = new JPanel(
+                new GridLayout(3, 2, 10, 10)
         );
-
-        // ---------- PANEL CONFIGURACION ----------
-
-        JPanel configuracion = new JPanel();
-
-        configuracion.setLayout(
-            new BoxLayout(configuracion, BoxLayout.Y_AXIS)
-        );
-
-        configuracion.setBackground(Color.WHITE);
 
         configuracion.setBorder(
-            new EmptyBorder(20, 20, 20, 20)
-        );
-
-        JLabel configuracionTitulo = new JLabel(
-            "Configuracion"
-        );
-
-        configuracionTitulo.setFont(
-            new Font("Arial", Font.BOLD, 20)
-        );
-
-        configuracion.add(configuracionTitulo);
-
-        configuracion.add(Box.createVerticalStrut(25));
-
-        // ---------- SELECTOR DE ALGORITMO ----------
-
-        JLabel algoritmoLabel = new JLabel(
-            "Algoritmo criptografico:"
+                new TitledBorder("Configuracion del cifrado")
         );
 
         algoritmoBox = new JComboBox<>(
-            new String[]{"AES", "DES", "HILL"}
-        );
-
-        algoritmoBox.setMaximumSize(
-            new Dimension(Integer.MAX_VALUE, 35)
-        );
-
-        configuracion.add(algoritmoLabel);
-        configuracion.add(Box.createVerticalStrut(8));
-        configuracion.add(algoritmoBox);
-
-        configuracion.add(Box.createVerticalStrut(25));
-
-        // ---------- SELECTOR DE MODO ----------
-
-        JLabel modoLabel = new JLabel(
-            "Modo de operacion:"
+                new String[]{"AES", "DES", "HILL"}
         );
 
         modoBox = new JComboBox<>(
-            new String[]{"ECB", "CBC", "CFB"}
+                new String[]{"ECB", "CBC", "CFB"}
         );
 
-        modoBox.setMaximumSize(
-            new Dimension(Integer.MAX_VALUE, 35)
-        );
+        JButton seleccionarButton =
+                new JButton("Seleccionar imagen");
 
-        configuracion.add(modoLabel);
-        configuracion.add(Box.createVerticalStrut(8));
+        JButton cifrarButton =
+                new JButton("Cifrar imagen");
+
+        JButton descifrarButton =
+                new JButton("Descifrar archivo");
+
+        configuracion.add(new JLabel("Algoritmo:"));
+        configuracion.add(algoritmoBox);
+
+        configuracion.add(new JLabel("Modo de operacion:"));
         configuracion.add(modoBox);
 
-        configuracion.add(Box.createVerticalStrut(30));
+        configuracion.add(seleccionarButton);
+        configuracion.add(cifrarButton);
 
-        // ---------- BOTON SELECCIONAR IMAGEN ----------
+        // Panel de imagen
 
-        JButton seleccionarBtn = new JButton(
-            "Seleccionar imagen"
+        JPanel panelImagen = new JPanel(
+                new BorderLayout()
         );
 
-        seleccionarBtn.setMaximumSize(
-            new Dimension(Integer.MAX_VALUE, 40)
+        panelImagen.setBorder(
+                new TitledBorder("Vista previa de la imagen")
         );
 
-        seleccionarBtn.addActionListener(
-            e -> seleccionarImagen()
+        imagenLabel = new JLabel(
+                "Selecciona una imagen para comenzar",
+                SwingConstants.CENTER
         );
 
-        configuracion.add(seleccionarBtn);
-
-        configuracion.add(Box.createVerticalStrut(15));
-
-        archivoLabel = new JLabel(
-            "Ninguna imagen seleccionada"
+        imagenLabel.setPreferredSize(
+                new Dimension(600, 350)
         );
 
-        archivoLabel.setFont(
-            new Font("Arial", Font.PLAIN, 12)
+        panelImagen.add(
+                imagenLabel,
+                BorderLayout.CENTER
         );
 
-        configuracion.add(archivoLabel);
+        // Panel de informacion
 
-        configuracion.add(Box.createVerticalStrut(25));
-
-        // ---------- BOTONES CIFRAR Y DESCIFRAR ----------
-
-        JButton cifrarBtn = new JButton(
-            "CIFRAR IMAGEN"
+        JPanel panelInformacion = new JPanel(
+                new BorderLayout()
         );
 
-        JButton descifrarBtn = new JButton(
-            "DESCIFRAR IMAGEN"
+        panelInformacion.setBorder(
+                new TitledBorder("Informacion de la imagen")
         );
 
-        cifrarBtn.setBackground(new Color(45, 110, 190));
-        cifrarBtn.setForeground(Color.WHITE);
-        cifrarBtn.setFocusPainted(false);
-
-        descifrarBtn.setBackground(new Color(35, 145, 115));
-        descifrarBtn.setForeground(Color.WHITE);
-        descifrarBtn.setFocusPainted(false);
-
-        cifrarBtn.setMaximumSize(
-            new Dimension(Integer.MAX_VALUE, 40)
+        informacionLabel = new JLabel(
+                "<html>Sin imagen seleccionada</html>"
         );
 
-        descifrarBtn.setMaximumSize(
-            new Dimension(Integer.MAX_VALUE, 40)
+        panelInformacion.add(
+                informacionLabel,
+                BorderLayout.CENTER
         );
 
-        cifrarBtn.addActionListener(
-            e -> cifrarImagen()
+        contenido.add(
+                configuracion,
+                BorderLayout.NORTH
         );
 
-        descifrarBtn.addActionListener(
-            e -> descifrarImagen()
+        contenido.add(
+                panelImagen,
+                BorderLayout.CENTER
         );
 
-        configuracion.add(cifrarBtn);
-        configuracion.add(Box.createVerticalStrut(10));
-        configuracion.add(descifrarBtn);
-
-        // ---------- PANEL VISTA PREVIA ----------
-
-        JPanel vistaPrevia = new JPanel(
-            new BorderLayout()
+        contenido.add(
+                panelInformacion,
+                BorderLayout.SOUTH
         );
 
-        vistaPrevia.setBackground(Color.WHITE);
-
-        vistaPrevia.setBorder(
-            new EmptyBorder(20, 20, 20, 20)
+        principal.add(
+                contenido,
+                BorderLayout.CENTER
         );
 
-        JLabel vistaTitulo = new JLabel(
-            "Vista previa de imagen",
-            SwingConstants.CENTER
+        // Panel inferior
+
+        JPanel inferior = new JPanel(
+                new BorderLayout(10, 10)
         );
-
-        vistaTitulo.setFont(
-            new Font("Arial", Font.BOLD, 18)
-        );
-
-        imagenPlaceholder = new JLabel(
-            "<html><center>La imagen seleccionada<br>"
-            + "aparecera aqui<br><br>"
-            + "Formatos: PNG / JPG / JPEG</center></html>",
-            SwingConstants.CENTER
-        );
-
-        imagenPlaceholder.setForeground(Color.GRAY);
-
-        imagenPlaceholder.setFont(
-            new Font("Arial", Font.PLAIN, 15)
-        );
-
-        vistaPrevia.add(vistaTitulo, BorderLayout.NORTH);
-        vistaPrevia.add(imagenPlaceholder, BorderLayout.CENTER);
-
-        // ---------- AGREGAR PANELES ----------
-
-        contenido.add(configuracion);
-        contenido.add(vistaPrevia);
-
-        add(contenido, BorderLayout.CENTER);
-
-        // ---------- BARRA DE ESTADO ----------
 
         estadoLabel = new JLabel(
-            "Estado: Aplicacion iniciada correctamente"
+                "Estado: Esperando..."
         );
 
-        estadoLabel.setBorder(
-            new EmptyBorder(10, 20, 10, 20)
+        estadoLabel.setFont(
+                new Font("Arial", Font.PLAIN, 13)
         );
 
-        estadoLabel.setBackground(new Color(25, 35, 55));
-        estadoLabel.setForeground(Color.WHITE);
-        estadoLabel.setOpaque(true);
+        inferior.add(
+                estadoLabel,
+                BorderLayout.CENTER
+        );
 
-        add(estadoLabel, BorderLayout.SOUTH);
+        inferior.add(
+                descifrarButton,
+                BorderLayout.EAST
+        );
+
+        principal.add(
+                inferior,
+                BorderLayout.SOUTH
+        );
+
+        add(principal);
+
+        // Eventos de botones
+
+        seleccionarButton.addActionListener(
+                e -> seleccionarImagen()
+        );
+
+        cifrarButton.addActionListener(
+                e -> cifrarImagen()
+        );
+
+        descifrarButton.addActionListener(
+                e -> descifrarImagen()
+        );
     }
 
     // ==========================================
-    // 4. SELECCIONAR IMAGEN
+    // 2. SELECCIONAR IMAGEN
     // ==========================================
 
     private void seleccionarImagen() {
 
         JFileChooser selector = new JFileChooser();
 
-        selector.setDialogTitle("Seleccionar imagen");
-
-        FileNameExtensionFilter filtro =
-            new FileNameExtensionFilter(
-                "Imagenes PNG y JPG",
-                "png", "jpg", "jpeg"
-            );
-
-        selector.setFileFilter(filtro);
+        selector.setFileFilter(
+                new FileNameExtensionFilter(
+                        "Imagenes PNG, JPG y JPEG",
+                        "png",
+                        "jpg",
+                        "jpeg"
+                )
+        );
 
         int resultado = selector.showOpenDialog(this);
 
@@ -307,55 +228,65 @@ public class Main extends JFrame {
 
             try {
 
-                File archivo = selector.getSelectedFile();
+                imagenSeleccionada =
+                        selector.getSelectedFile();
 
-                BufferedImage nuevaImagen =
-                    ImageManager.loadImage(archivo);
+                imagenActual =
+                        ImageManager.loadImage(
+                                imagenSeleccionada
+                        );
 
-                imagenSeleccionada = archivo;
-                imagenActual = nuevaImagen;
-
-                byte[] datos =
-                    ImageManager.imageToBytes(imagenActual);
-
-                archivoLabel.setText(
-                    "Archivo: " + imagenSeleccionada.getName()
+                informacionLabel.setText(
+                        "<html><pre>"
+                        + ImageManager.getImageInfo(imagenActual)
+                        + "</pre></html>"
                 );
 
-                actualizarVistaPrevia(imagenActual);
+                actualizarVistaPrevia();
 
                 estadoLabel.setText(
-                    "Estado: Imagen cargada correctamente"
-                );
-
-                JOptionPane.showMessageDialog(
-                    this,
-                    "Imagen cargada correctamente.\n\n"
-                    + ImageManager.getImageInfo(imagenActual)
-                    + "\n\nBytes generados: " + datos.length,
-                    "Informacion de imagen",
-                    JOptionPane.INFORMATION_MESSAGE
+                        "Estado: Imagen cargada correctamente"
                 );
 
             } catch (Exception ex) {
 
                 JOptionPane.showMessageDialog(
-                    this,
-                    "Error al cargar la imagen:\n"
-                    + ex.getMessage(),
-                    "Error",
-                    JOptionPane.ERROR_MESSAGE
-                );
-
-                estadoLabel.setText(
-                    "Estado: Error al procesar imagen"
+                        this,
+                        "Error al cargar la imagen:\n"
+                        + ex.getMessage(),
+                        "Error",
+                        JOptionPane.ERROR_MESSAGE
                 );
             }
         }
     }
 
     // ==========================================
-    // 5. CIFRADO AES
+    // 3. ACTUALIZAR VISTA PREVIA
+    // ==========================================
+
+    private void actualizarVistaPrevia() {
+
+        if (imagenActual == null) {
+            return;
+        }
+
+        Image imagenEscalada =
+                imagenActual.getScaledInstance(
+                        550,
+                        320,
+                        Image.SCALE_SMOOTH
+                );
+
+        imagenLabel.setIcon(
+                new ImageIcon(imagenEscalada)
+        );
+
+        imagenLabel.setText("");
+    }
+
+    // ==========================================
+    // 4. CIFRAR IMAGEN
     // ==========================================
 
     private void cifrarImagen() {
@@ -363,80 +294,65 @@ public class Main extends JFrame {
         if (imagenActual == null) {
 
             JOptionPane.showMessageDialog(
-                this,
-                "Primero debes seleccionar una imagen.",
-                "Aviso",
-                JOptionPane.WARNING_MESSAGE
+                    this,
+                    "Primero debes seleccionar una imagen."
             );
 
             return;
         }
-
-        String algoritmo =
-            (String) algoritmoBox.getSelectedItem();
-
-        String modo =
-            (String) modoBox.getSelectedItem();
-
-        // Por ahora solo AES esta implementado
-
-        if (!"AES".equals(algoritmo)) {
-
-            JOptionPane.showMessageDialog(
-                this,
-                "Por ahora solamente esta implementado AES.",
-                "Algoritmo no disponible",
-                JOptionPane.INFORMATION_MESSAGE
-            );
-
-            return;
-        }
-
-        // Solicitar contraseña
 
         JPasswordField campoPassword =
-            new JPasswordField(20);
+                new JPasswordField();
 
         int opcion = JOptionPane.showConfirmDialog(
-            this,
-            campoPassword,
-            "Introduce la contraseña para cifrar",
-            JOptionPane.OK_CANCEL_OPTION,
-            JOptionPane.PLAIN_MESSAGE
+                this,
+                campoPassword,
+                "Introduce la contraseña",
+                JOptionPane.OK_CANCEL_OPTION
         );
 
         if (opcion != JOptionPane.OK_OPTION) {
             return;
         }
 
-        char[] contraseña = campoPassword.getPassword();
+        char[] password =
+                campoPassword.getPassword();
 
-        if (contraseña.length == 0) {
+        if (password.length == 0) {
 
             JOptionPane.showMessageDialog(
-                this,
-                "La contraseña no puede estar vacia."
+                    this,
+                    "La contraseña no puede estar vacia."
             );
 
-            Arrays.fill(contraseña, '\0');
+            Arrays.fill(password, '\0');
             return;
         }
 
-        // Seleccionar destino
+        String algoritmo =
+                algoritmoBox.getSelectedItem().toString();
+
+        String modo =
+                modoBox.getSelectedItem().toString();
 
         JFileChooser selector = new JFileChooser();
 
-        selector.setDialogTitle("Guardar imagen cifrada");
-
         selector.setSelectedFile(
-            new File("imagen_cifrada.icrypt")
+                new File("imagen_cifrada.icrypt")
+        );
+
+        selector.setFileFilter(
+                new FileNameExtensionFilter(
+                        "Archivo ImageCrypt",
+                        "icrypt"
+                )
         );
 
         int resultado = selector.showSaveDialog(this);
 
         if (resultado != JFileChooser.APPROVE_OPTION) {
 
-            Arrays.fill(contraseña, '\0');
+            Arrays.fill(password, '\0');
             return;
         }
 
@@ -445,295 +361,579 @@ public class Main extends JFrame {
         if (!destino.getName().toLowerCase().endsWith(".icrypt")) {
 
             destino = new File(
-                destino.getAbsolutePath() + ".icrypt"
+                    destino.getAbsolutePath() + ".icrypt"
             );
         }
 
         try {
 
-            // PASO 1: Convertir imagen a bytes
+            estadoLabel.setText(
+                    "Estado: Cifrando imagen..."
+            );
+
+            // PASO 1: CONVERTIR IMAGEN A BYTES RGBA
 
             byte[] datosOriginales =
-                ImageManager.imageToBytes(imagenActual);
+                    ImageManager.imageToBytes(
+                            imagenActual
+                    );
 
-            // PASO 2: Generar salt
+            // PASO 2: GENERAR SALT, CLAVES E IV
 
-            byte[] salt = AESManager.generarSalt();
+            byte[] salt =
+                    AESManager.generarSalt();
 
-            // PASO 3: Generar clave AES
+            byte[] iv = null;
 
-            SecretKey clave = AESManager.generarClave(
-                contraseña,
-                salt
-            );
+            byte[] datosCifrados = null;
 
-            // PASO 4: Generar IV
+            SecretKey claveHMAC = null;
 
-            byte[] iv = modo.equals("ECB")
-                ? null
-                : AESManager.generarIV();
+            // ======================================
+            // AES
+            // ======================================
 
-            // PASO 5: Cifrar
+            if (algoritmo.equals("AES")) {
 
-            byte[] datosCifrados = AESManager.cifrar(
-                datosOriginales,
-                clave,
-                modo,
-                iv
-            );
+                AESManager.Claves claves =
+                        AESManager.generarClaves(
+                                password,
+                                salt
+                        );
 
-            // PASO 6: Guardar archivo .icrypt
+                claveHMAC = claves.claveHMAC;
+
+                if (!modo.equals("ECB")) {
+                    iv = AESManager.generarIV();
+                }
+
+                datosCifrados = AESManager.cifrar(
+                        datosOriginales,
+                        claves.claveAES,
+                        modo,
+                        iv
+                );
+
+            }
+
+            // ======================================
+            // DES
+            // ======================================
+
+            else if (algoritmo.equals("DES")) {
+
+                DESManager.Claves claves =
+                        DESManager.generarClaves(
+                                password,
+                                salt
+                        );
+
+                claveHMAC = claves.claveHMAC;
+
+                if (!modo.equals("ECB")) {
+                    iv = DESManager.generarIV();
+                }
+
+                datosCifrados = DESManager.cifrar(
+                        datosOriginales,
+                        claves.claveDES,
+                        modo,
+                        iv
+                );
+
+            }
+
+            // ======================================
+            // HILL
+            // ======================================
+
+            else if (algoritmo.equals("HILL")) {
+
+                HillManager.Claves claves =
+                        HillManager.generarClaves(
+                                password,
+                                salt
+                        );
+
+                claveHMAC = claves.claveHMAC;
+
+                if (!modo.equals("ECB")) {
+                    iv = HillManager.generarIV();
+                }
+
+                // Se utiliza la matriz original para cifrar.
+
+                datosCifrados = HillManager.cifrar(
+                        datosOriginales,
+                        claves.claveHill,
+                        modo,
+                        iv
+                );
+            }
+
+            // PASO 3: GUARDAR ARCHIVO .ICRYPT CON HMAC
 
             CryptoFileManager.guardarArchivo(
-                destino,
-                modo,
-                imagenActual.getWidth(),
-                imagenActual.getHeight(),
-                salt,
-                iv,
-                datosCifrados
+                    destino,
+                    algoritmo,
+                    modo,
+                    imagenActual.getWidth(),
+                    imagenActual.getHeight(),
+                    salt,
+                    iv,
+                    datosCifrados,
+                    claveHMAC
             );
 
+            // PASO 4: GENERAR IMAGEN PNG CIFRADA
+
+            File imagenVisual =
+                    generarImagenCifradaVisual(
+                            datosCifrados,
+                            imagenActual.getWidth(),
+                            imagenActual.getHeight(),
+                            destino
+                    );
+
             estadoLabel.setText(
-                "Estado: Imagen cifrada correctamente"
+                    "Estado: Imagen cifrada correctamente"
             );
 
             JOptionPane.showMessageDialog(
-                this,
-                "Cifrado completado.\n\n"
-                + "Algoritmo: AES\n"
-                + "Modo: " + modo + "\n"
-                + "Bytes originales: " + datosOriginales.length + "\n"
-                + "Bytes cifrados: " + datosCifrados.length + "\n\n"
-                + "Archivo: " + destino.getName(),
-                "ImageCrypt",
-                JOptionPane.INFORMATION_MESSAGE
+                    this,
+                    "Cifrado completado.\n\n"
+                    + "Algoritmo: " + algoritmo + "\n"
+                    + "Modo: " + modo + "\n"
+                    + "Autenticacion: HMAC-SHA-256\n"
+                    + "Bytes originales: "
+                    + datosOriginales.length + "\n"
+                    + "Bytes cifrados: "
+                    + datosCifrados.length + "\n\n"
+                    + "Archivo de cifrado: "
+                    + destino.getName() + "\n"
+                    + "Imagen visual: "
+                    + imagenVisual.getName(),
+                    "ImageCrypt",
+                    JOptionPane.INFORMATION_MESSAGE
             );
 
         } catch (Exception ex) {
 
-            JOptionPane.showMessageDialog(
-                this,
-                "Error al cifrar:\n" + ex.getMessage(),
-                "Error",
-                JOptionPane.ERROR_MESSAGE
+            estadoLabel.setText(
+                    "Estado: Error al cifrar"
             );
 
-            estadoLabel.setText(
-                "Estado: Error al cifrar"
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Error al cifrar la imagen:\n"
+                    + ex.getMessage(),
+                    "Error",
+                    JOptionPane.ERROR_MESSAGE
             );
+
+            ex.printStackTrace();
 
         } finally {
 
-            Arrays.fill(contraseña, '\0');
+            Arrays.fill(password, '\0');
         }
     }
 
     // ==========================================
-    // 6. DESCIFRADO AES
+    // 5. GENERAR IMAGEN PNG CIFRADA
+    // ==========================================
+
+    private File generarImagenCifradaVisual(
+            byte[] datosCifrados,
+            int ancho,
+            int alto,
+            File archivoCrypt
+    ) throws Exception {
+
+        long longitudEsperada =
+                (long) ancho * alto * 4;
+
+        if (longitudEsperada > Integer.MAX_VALUE) {
+
+            throw new IllegalArgumentException(
+                    "La imagen es demasiado grande."
+            );
+        }
+
+        int longitudVisual =
+                (int) longitudEsperada;
+
+        if (datosCifrados.length < longitudVisual) {
+
+            throw new IllegalArgumentException(
+                    "No hay suficientes bytes cifrados "
+                    + "para generar la imagen visual."
+            );
+        }
+
+        byte[] datosVisuales =
+                Arrays.copyOf(
+                        datosCifrados,
+                        longitudVisual
+                );
+
+        BufferedImage imagenCifrada =
+                ImageManager.bytesToImage(
+                        datosVisuales,
+                        ancho,
+                        alto
+                );
+
+        String nombre =
+                archivoCrypt.getName();
+
+        int punto =
+                nombre.lastIndexOf('.');
+
+        if (punto > 0) {
+            nombre = nombre.substring(0, punto);
+        }
+
+        File directorio =
+                archivoCrypt.getAbsoluteFile()
+                        .getParentFile();
+
+        File destinoPNG = new File(
+                directorio,
+                nombre + "_visual.png"
+        );
+
+        ImageManager.saveImage(
+                imagenCifrada,
+                destinoPNG
+        );
+
+        return destinoPNG;
+    }
+
+    // ==========================================
+    // 6. DESCIFRAR IMAGEN
     // ==========================================
 
     private void descifrarImagen() {
 
-        // Seleccionar archivo .icrypt
-
         JFileChooser selector = new JFileChooser();
 
-        selector.setDialogTitle(
-            "Seleccionar archivo ImageCrypt"
-        );
-
         selector.setFileFilter(
-            new FileNameExtensionFilter(
-                "Archivos ImageCrypt",
-                "icrypt"
-            )
+                new FileNameExtensionFilter(
+                        "Archivos ImageCrypt",
+                        "icrypt"
+                )
         );
 
-        int resultado = selector.showOpenDialog(this);
+        int resultado =
+                selector.showOpenDialog(this);
 
         if (resultado != JFileChooser.APPROVE_OPTION) {
             return;
         }
 
-        File archivoCifrado = selector.getSelectedFile();
-
-        // Solicitar contraseña
+        File archivo =
+                selector.getSelectedFile();
 
         JPasswordField campoPassword =
-            new JPasswordField(20);
+                new JPasswordField();
 
         int opcion = JOptionPane.showConfirmDialog(
-            this,
-            campoPassword,
-            "Introduce la contraseña para descifrar",
-            JOptionPane.OK_CANCEL_OPTION,
-            JOptionPane.PLAIN_MESSAGE
+                this,
+                campoPassword,
+                "Introduce la contraseña",
+                JOptionPane.OK_CANCEL_OPTION
         );
 
         if (opcion != JOptionPane.OK_OPTION) {
             return;
         }
 
-        char[] contraseña = campoPassword.getPassword();
+        char[] password =
+                campoPassword.getPassword();
 
-        if (contraseña.length == 0) {
+        if (password.length == 0) {
 
             JOptionPane.showMessageDialog(
-                this,
-                "Debes introducir una contraseña."
+                    this,
+                    "La contraseña no puede estar vacia."
             );
 
-            Arrays.fill(contraseña, '\0');
+            Arrays.fill(password, '\0');
             return;
         }
 
         try {
 
-            // PASO 1: Leer archivo .icrypt
+            estadoLabel.setText(
+                    "Estado: Descifrando imagen..."
+            );
 
-            CryptoFileManager.DatosCifrados archivo =
-                CryptoFileManager.leerArchivo(archivoCifrado);
+            // PASO 1: LEER ARCHIVO
 
-            // PASO 2: Verificar algoritmo
+            CryptoFileManager.DatosCifrados datos =
+                    CryptoFileManager.leerArchivo(
+                            archivo
+                    );
 
-            if (!archivo.algoritmo.equals("AES")) {
+            String algoritmo = datos.algoritmo;
+            String modo = datos.modo;
 
-                throw new Exception(
-                    "El archivo no utiliza AES."
+            byte[] datosDescifrados = null;
+
+            // ======================================
+            // AES
+            // ======================================
+
+            if (algoritmo.equals("AES")) {
+
+                AESManager.Claves claves =
+                        AESManager.generarClaves(
+                                password,
+                                datos.salt
+                        );
+
+                // VERIFICAR HMAC
+
+                if (!AESManager.verificarHMAC(
+                        datos.contenidoAutenticado,
+                        claves.claveHMAC,
+                        datos.hmac
+                )) {
+
+                    throw new SecurityException(
+                            "La autenticacion HMAC fallo. "
+                            + "La contraseña puede ser incorrecta "
+                            + "o el archivo fue modificado."
+                    );
+                }
+
+                datosDescifrados =
+                        AESManager.descifrar(
+                                datos.datos,
+                                claves.claveAES,
+                                modo,
+                                datos.iv
+                        );
+
+            }
+
+            // ======================================
+            // DES
+            // ======================================
+
+            else if (algoritmo.equals("DES")) {
+
+                DESManager.Claves claves =
+                        DESManager.generarClaves(
+                                password,
+                                datos.salt
+                        );
+
+                if (!DESManager.verificarHMAC(
+                        datos.contenidoAutenticado,
+                        claves.claveHMAC,
+                        datos.hmac
+                )) {
+
+                    throw new SecurityException(
+                            "La autenticacion HMAC fallo. "
+                            + "La contraseña puede ser incorrecta "
+                            + "o el archivo fue modificado."
+                    );
+                }
+
+                datosDescifrados =
+                        DESManager.descifrar(
+                                datos.datos,
+                                claves.claveDES,
+                                modo,
+                                datos.iv
+                        );
+
+            }
+
+            // ======================================
+            // HILL
+            // ======================================
+
+            else if (algoritmo.equals("HILL")) {
+
+                HillManager.Claves claves =
+                        HillManager.generarClaves(
+                                password,
+                                datos.salt
+                        );
+
+                // VERIFICAR HMAC
+
+                if (!HillManager.verificarHMAC(
+                        datos.contenidoAutenticado,
+                        claves.claveHMAC,
+                        datos.hmac
+                )) {
+
+                    throw new SecurityException(
+                            "La autenticacion HMAC fallo. "
+                            + "La contraseña puede ser incorrecta "
+                            + "o el archivo fue modificado."
+                    );
+                }
+
+                // Seleccionar la matriz correspondiente.
+
+                int[][] matrizDescifrado;
+
+                if (modo.equals("CFB")) {
+
+                    // CFB utiliza la matriz original.
+
+                    matrizDescifrado =
+                            claves.claveHill;
+
+                } else {
+
+                    // ECB y CBC utilizan la matriz inversa.
+
+                    matrizDescifrado =
+                            claves.inversaHill;
+                }
+
+                datosDescifrados =
+                        HillManager.descifrar(
+                                datos.datos,
+                                matrizDescifrado,
+                                modo,
+                                datos.iv
+                        );
+
+            } else {
+
+                throw new IllegalArgumentException(
+                        "Algoritmo no reconocido: "
+                        + algoritmo
                 );
             }
 
-            // PASO 3: Recuperar clave usando salt
+            // PASO FINAL: RECONSTRUIR IMAGEN
 
-            SecretKey clave = AESManager.generarClave(
-                contraseña,
-                archivo.salt
+            guardarImagenRecuperada(
+                    datosDescifrados,
+                    datos.ancho,
+                    datos.alto
             );
-
-            // PASO 4: Descifrar datos
-
-            byte[] datosOriginales = AESManager.descifrar(
-                archivo.datos,
-                clave,
-                archivo.modo,
-                archivo.iv
-            );
-
-            // PASO 5: Reconstruir imagen
-
-            BufferedImage imagenRecuperada =
-                ImageManager.bytesToImage(
-                    datosOriginales,
-                    archivo.ancho,
-                    archivo.alto
-                );
-
-            // PASO 6: Seleccionar destino
-
-            JFileChooser guardar = new JFileChooser();
-
-            guardar.setDialogTitle(
-                "Guardar imagen recuperada"
-            );
-
-            guardar.setSelectedFile(
-                new File("imagen_descifrada.png")
-            );
-
-            int opcionGuardar = guardar.showSaveDialog(this);
-
-            if (opcionGuardar != JFileChooser.APPROVE_OPTION) {
-                return;
-            }
-
-            File destino = guardar.getSelectedFile();
-
-            if (!destino.getName().toLowerCase().endsWith(".png")) {
-
-                destino = new File(
-                    destino.getAbsolutePath() + ".png"
-                );
-            }
-
-            // PASO 7: Guardar imagen
-
-            ImageManager.saveImage(
-                imagenRecuperada,
-                destino
-            );
-
-            // PASO 8: Actualizar interfaz
-
-            imagenActual = imagenRecuperada;
-            imagenSeleccionada = destino;
-
-            actualizarVistaPrevia(imagenRecuperada);
-
-            archivoLabel.setText(
-                "Archivo: " + destino.getName()
-            );
-
-            // Actualizar selectores
-
-            algoritmoBox.setSelectedItem("AES");
-            modoBox.setSelectedItem(archivo.modo);
 
             estadoLabel.setText(
-                "Estado: Imagen recuperada correctamente"
-            );
-
-            JOptionPane.showMessageDialog(
-                this,
-                "Descifrado completado.\n\n"
-                + "Algoritmo: AES\n"
-                + "Modo: " + archivo.modo + "\n"
-                + "Dimensiones: " + archivo.ancho
-                + " x " + archivo.alto + "\n\n"
-                + "Imagen guardada: " + destino.getName(),
-                "ImageCrypt",
-                JOptionPane.INFORMATION_MESSAGE
+                    "Estado: Imagen descifrada correctamente"
             );
 
         } catch (Exception ex) {
 
-            JOptionPane.showMessageDialog(
-                this,
-                "No se pudo descifrar el archivo:\n"
-                + ex.getMessage(),
-                "Error",
-                JOptionPane.ERROR_MESSAGE
+            estadoLabel.setText(
+                    "Estado: Error al descifrar"
             );
 
-            estadoLabel.setText(
-                "Estado: Error durante el descifrado"
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Error al descifrar:\n"
+                    + ex.getMessage(),
+                    "Error",
+                    JOptionPane.ERROR_MESSAGE
             );
+
+            ex.printStackTrace();
 
         } finally {
 
-            Arrays.fill(contraseña, '\0');
+            Arrays.fill(password, '\0');
         }
     }
 
     // ==========================================
-    // 7. ACTUALIZAR VISTA PREVIA
+    // 7. GUARDAR IMAGEN RECUPERADA
     // ==========================================
 
-    private void actualizarVistaPrevia(
-        BufferedImage imagen
-    ) {
+    private void guardarImagenRecuperada(
+            byte[] datos,
+            int ancho,
+            int alto
+    ) throws Exception {
 
-        Image imagenEscalada = imagen.getScaledInstance(
-            300,
-            300,
-            Image.SCALE_SMOOTH
+        long longitudEsperada =
+                (long) ancho * alto * 4;
+
+        if (longitudEsperada != datos.length) {
+
+            throw new IllegalArgumentException(
+                    "La cantidad de bytes recuperados "
+                    + "no coincide con las dimensiones "
+                    + "de la imagen.\n"
+                    + "Bytes esperados: "
+                    + longitudEsperada + "\n"
+                    + "Bytes recuperados: "
+                    + datos.length
+            );
+        }
+
+        BufferedImage imagenRecuperada =
+                ImageManager.bytesToImage(
+                        datos,
+                        ancho,
+                        alto
+                );
+
+        JFileChooser selector =
+                new JFileChooser();
+
+        selector.setSelectedFile(
+                new File("imagen_descifrada.png")
         );
 
-        imagenPlaceholder.setIcon(
-            new ImageIcon(imagenEscalada)
+        selector.setFileFilter(
+                new FileNameExtensionFilter(
+                        "Imagen PNG",
+                        "png"
+                )
         );
 
-        imagenPlaceholder.setText("");
+        int resultado =
+                selector.showSaveDialog(this);
+
+        if (resultado == JFileChooser.APPROVE_OPTION) {
+
+            File destino =
+                    selector.getSelectedFile();
+
+            if (!destino.getName()
+                    .toLowerCase()
+                    .endsWith(".png")) {
+
+                destino = new File(
+                        destino.getAbsolutePath() + ".png"
+                );
+            }
+
+            ImageManager.saveImage(
+                    imagenRecuperada,
+                    destino
+            );
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Imagen recuperada correctamente:\n"
+                    + destino.getAbsolutePath(),
+                    "Descifrado completado",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+
+        } else {
+
+            estadoLabel.setText(
+                    "Estado: Descifrado completado, "
+                    + "pero no se guardo la imagen"
+            );
+        }
     }
 
     // ==========================================
@@ -747,7 +947,6 @@ public class Main extends JFrame {
             Main ventana = new Main();
 
             ventana.setVisible(true);
-
         });
     }
 }
