@@ -1,0 +1,41 @@
+# Binarios compilados de Java
+*.class
+*.jar
+*.war
+*.ear
+*.nar
+hs_err_pid*
+replay_pid*
+
+# Carpetas de compilación
+bin/
+build/
+out/
+target/
+
+# IDEs y editores
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.classpath
+.project
+.settings/
+.factorypath
+
+# Archivos generados por ImageCrypt (pruebas, cifrados y llaves privadas)
+*.icrypt
+*.key
+*_visual.png
+imagen_cifrada*
+imagen_descifrada*
+
+# Sistema operativo y temporales
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.tmp
+*.bak
+*~
