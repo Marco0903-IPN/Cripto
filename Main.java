@@ -71,7 +71,7 @@ public class Main extends JFrame {
         );
 
         algoritmoBox = new JComboBox<>(
-                new String[]{"AES", "DES", "HILL"}
+                new String[]{"AES", "DES", "HILL", "RSA"}
         );
 
         modoBox = new JComboBox<>(
@@ -203,6 +203,20 @@ public class Main extends JFrame {
         descifrarButton.addActionListener(
                 e -> descifrarImagen()
         );
+
+        algoritmoBox.addActionListener(e -> {
+
+                String algoritmo =
+                        algoritmoBox.getSelectedItem().toString();
+
+                boolean esRSA = algoritmo.equals("RSA");
+
+                modoBox.setEnabled(!esRSA);
+
+                if (esRSA) {
+                        modoBox.setSelectedItem("ECB");
+                }
+        });
     }
 
     // ==========================================
@@ -293,14 +307,25 @@ public class Main extends JFrame {
 
         if (imagenActual == null) {
 
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Primero debes seleccionar una imagen."
-            );
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Primero debes seleccionar una imagen."
+                );
 
-            return;
+                return;
         }
 
+        // Obtener el algoritmo seleccionado.
+        String algoritmo =
+                algoritmoBox.getSelectedItem().toString();
+
+        // RSA utiliza un flujo independiente.
+        if (algoritmo.equals("RSA")) {
+                cifrarImagenRSA();
+                return;
+        }
+
+        // AES, DES y HILL utilizan contraseña.
         JPasswordField campoPassword =
                 new JPasswordField();
 
@@ -312,7 +337,7 @@ public class Main extends JFrame {
         );
 
         if (opcion != JOptionPane.OK_OPTION) {
-            return;
+                return;
         }
 
         char[] password =
@@ -320,20 +345,18 @@ public class Main extends JFrame {
 
         if (password.length == 0) {
 
-            JOptionPane.showMessageDialog(
-                    this,
-                    "La contraseña no puede estar vacia."
-            );
+                JOptionPane.showMessageDialog(
+                        this,
+                        "La contraseña no puede estar vacia."
+                );
 
-            Arrays.fill(password, '\0');
-            return;
+                Arrays.fill(password, '\0');
+                return;
         }
-
-        String algoritmo =
-                algoritmoBox.getSelectedItem().toString();
 
         String modo =
                 modoBox.getSelectedItem().toString();
+    
 
         JFileChooser selector = new JFileChooser();
 
@@ -539,6 +562,130 @@ public class Main extends JFrame {
         }
     }
 
+    //Cifrar imagen con RSA
+
+    private void cifrarImagenRSA() {
+
+        JFileChooser selector = new JFileChooser();
+
+        selector.setSelectedFile(
+                new File("imagen_cifrada_RSA.icrypt")
+        );
+
+        int resultado = selector.showSaveDialog(this);
+
+        if (resultado != JFileChooser.APPROVE_OPTION) {
+                return;
+        }
+
+        File destino = selector.getSelectedFile();
+
+        if (!destino.getName().toLowerCase().endsWith(".icrypt")) {
+                destino = new File(destino.getAbsolutePath() + ".icrypt");
+        }
+
+        try {
+
+                estadoLabel.setText("Estado: Cifrando con RSA...");
+
+                // PASO 1: Convertir imagen a bytes.
+                byte[] datosOriginales =
+                        ImageManager.imageToBytes(imagenActual);
+
+                // PASO 2: Generar par de claves RSA.
+                java.security.KeyPair claves =
+                        RSAManager.generarLlaves();
+
+                // PASO 3: Cifrar directamente con RSA.
+                byte[] datosCifrados =
+                        RSAManager.cifrar(
+                                datosOriginales,
+                                claves.getPublic()
+                        );
+
+                // PASO 4: Guardar archivo .icrypt.
+                CryptoFileManager.guardarArchivoRSA(
+                        destino,
+                        imagenActual.getWidth(),
+                        imagenActual.getHeight(),
+                        datosCifrados
+                );
+
+                // PASO 5: Guardar las claves.
+
+                String nombre = destino.getName();
+
+                nombre = nombre.substring(0, nombre.lastIndexOf('.'));
+
+                File directorio =
+                        destino.getAbsoluteFile().getParentFile();
+
+                File archivoPublica = new File(
+                        directorio,
+                        nombre + "_publica.key"
+                );
+
+                File archivoPrivada = new File(
+                        directorio,
+                        nombre + "_privada.key"
+                );
+
+                RSAManager.guardarLlavePublica(
+                        claves.getPublic(),
+                        archivoPublica
+                );
+
+                RSAManager.guardarClavePrivada(
+                        claves.getPrivate(),
+                        archivoPrivada
+                );
+
+                // PASO 6: Generar representación visual RSA.
+
+                File imagenVisual =
+                        generarImagenCifradaVisualRSA(
+                                datosCifrados,
+                                imagenActual.getWidth(),
+                                destino
+                        );
+
+                // PASO 7: Mostrar resultado.
+
+                estadoLabel.setText(
+                        "Estado: Cifrado RSA completado"
+                );
+
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Cifrado RSA completado.\n\n"
+                        + "Algoritmo: RSA-2048\n"
+                        + "Padding: OAEP-SHA256\n"
+                        + "Bytes originales: " + datosOriginales.length + "\n"
+                        + "Bytes cifrados: " + datosCifrados.length + "\n\n"
+                        + "Archivo: " + destino.getName() + "\n"
+                        + "Clave pública: " + archivoPublica.getName() + "\n"
+                        + "Clave privada: " + archivoPrivada.getName() + "\n"
+                        + "Imagen visual: " + imagenVisual.getName(),
+                        "ImageCrypt - RSA",
+                        JOptionPane.INFORMATION_MESSAGE
+                );
+
+        } catch (Exception ex) {
+
+                estadoLabel.setText("Estado: Error al cifrar RSA");
+
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Error RSA:\n" + ex.getMessage(),
+                        "Error",
+                        JOptionPane.ERROR_MESSAGE
+                );
+
+                ex.printStackTrace();
+        }
+        }
+    
+
     // ==========================================
     // 5. GENERAR IMAGEN PNG CIFRADA
     // ==========================================
@@ -611,6 +758,123 @@ public class Main extends JFrame {
         return destinoPNG;
     }
 
+    
+        // GENERAR REPRESENTACION VISUAL RSA
+
+
+        private File generarImagenCifradaVisualRSA(
+                byte[] datosCifrados,
+                int anchoOriginal,
+                File archivoCrypt
+        ) throws Exception {
+
+        if (datosCifrados == null || datosCifrados.length == 0) {
+                throw new IllegalArgumentException(
+                        "No existen datos cifrados para representar."
+                );
+        }
+
+        if (anchoOriginal <= 0) {
+                throw new IllegalArgumentException(
+                        "El ancho de la imagen no es válido."
+                );
+        }
+
+        // Cada pixel utilizará 3 bytes:
+        // Rojo, verde y azul.
+
+        long cantidadPixeles =
+                (datosCifrados.length + 2L) / 3L;
+
+        // Mantener el ancho de la imagen original.
+        int ancho = anchoOriginal;
+
+        // Calcular la altura necesaria.
+        long altoCalculado =
+                (cantidadPixeles + ancho - 1) / ancho;
+
+        if (altoCalculado > Integer.MAX_VALUE) {
+                throw new IllegalArgumentException(
+                        "La imagen visual RSA es demasiado grande."
+                );
+        }
+
+        int alto = (int) altoCalculado;
+
+        // Comprobar el tamaño del arreglo RGBA.
+        long longitudRGBA =
+                (long) ancho * alto * 4;
+
+        if (longitudRGBA > Integer.MAX_VALUE) {
+                throw new IllegalArgumentException(
+                        "La imagen visual RSA supera el tamaño permitido."
+                );
+        }
+
+        // Crear arreglo RGBA.
+        byte[] datosVisuales =
+                new byte[(int) longitudRGBA];
+
+        int posicion = 0;
+
+        // Convertir los bytes cifrados en píxeles.
+        for (int i = 0; i < ancho * alto; i++) {
+
+                int indice = i * 4;
+
+                // Canal rojo.
+                if (posicion < datosCifrados.length) {
+                datosVisuales[indice] = datosCifrados[posicion++];
+                }
+
+                // Canal verde.
+                if (posicion < datosCifrados.length) {
+                datosVisuales[indice + 1] = datosCifrados[posicion++];
+                }
+
+                // Canal azul.
+                if (posicion < datosCifrados.length) {
+                datosVisuales[indice + 2] = datosCifrados[posicion++];
+                }
+
+                // Canal alfa: completamente opaco.
+                datosVisuales[indice + 3] = (byte) 255;
+        }
+
+        // Construir imagen.
+        BufferedImage imagenCifrada =
+                ImageManager.bytesToImage(
+                        datosVisuales,
+                        ancho,
+                        alto
+                );
+
+        // Obtener nombre del archivo.
+        String nombre = archivoCrypt.getName();
+
+        int punto = nombre.lastIndexOf('.');
+
+        if (punto > 0) {
+                nombre = nombre.substring(0, punto);
+        }
+
+        File directorio =
+                archivoCrypt.getAbsoluteFile().getParentFile();
+
+        // Crear archivo PNG.
+        File destinoPNG = new File(
+                directorio,
+                nombre + "_visual.png"
+        );
+
+        ImageManager.saveImage(
+                imagenCifrada,
+                destinoPNG
+        );
+
+        return destinoPNG;
+        }
+
     // ==========================================
     // 6. DESCIFRAR IMAGEN
     // ==========================================
@@ -635,6 +899,25 @@ public class Main extends JFrame {
 
         File archivo =
                 selector.getSelectedFile();
+        try{
+                //leer archivo cifrado
+                CryptoFileManager.DatosCifrados datos = CryptoFileManager.leerArchivo(archivo);
+
+                //identificar algoritmo
+                String algoritmo = datos.algoritmo;
+
+                //si RSA, descifrado independiente.
+                if (algoritmo.equals("RSA")) {
+                        descifrarImagenRSA(datos);
+                        return;
+                }
+        } catch (Exception ex){
+                JOptionPane.showMessageDialog(this, "Error al leer el archivo:\n"+ ex.getMessage(),"Error",JOptionPane.ERROR_MESSAGE);
+
+                return;
+        }
+
+        //AES, DES o HILL, solicita contraseña
 
         JPasswordField campoPassword =
                 new JPasswordField();
@@ -849,6 +1132,104 @@ public class Main extends JFrame {
             Arrays.fill(password, '\0');
         }
     }
+
+    
+    // Descifrar imagen con RSA
+// ==========================================
+// DESCIFRAR IMAGEN CON RSA
+// ==========================================
+
+        private void descifrarImagenRSA(
+                CryptoFileManager.DatosCifrados datos
+        ) {
+
+        JFileChooser selector = new JFileChooser();
+
+        selector.setDialogTitle(
+                "Selecciona la clave privada RSA"
+        );
+
+        selector.setFileFilter(
+                new FileNameExtensionFilter(
+                        "Clave privada RSA",
+                        "key"
+                )
+        );
+
+        int resultado = selector.showOpenDialog(this);
+
+        if (resultado != JFileChooser.APPROVE_OPTION) {
+                return;
+        }
+
+        File archivoClavePrivada =
+                selector.getSelectedFile();
+
+        try {
+
+                estadoLabel.setText(
+                        "Estado: Descifrando imagen con RSA..."
+                );
+
+                // Cargar la clave privada.
+                java.security.PrivateKey llavePrivada =
+                        RSAManager.cargarLlavePrivada(
+                                archivoClavePrivada
+                        );
+
+                // Verificar la integridad del archivo mediante SHA-256.
+                byte[] hashCalculado =
+                        java.security.MessageDigest
+                                .getInstance("SHA-256")
+                                .digest(datos.contenidoAutenticado);
+
+                if (!java.security.MessageDigest.isEqual(
+                        hashCalculado,
+                        datos.hmac
+                )) {
+
+                throw new SecurityException(
+                        "La integridad del archivo RSA no pudo verificarse."
+                );
+                }
+
+                // Descifrar los datos.
+                byte[] datosDescifrados =
+                        RSAManager.descifrar(
+                                datos.datos,
+                                llavePrivada
+                        );
+
+                // Reconstruir y guardar la imagen.
+                guardarImagenRecuperada(
+                        datosDescifrados,
+                        datos.ancho,
+                        datos.alto
+                );
+
+                estadoLabel.setText(
+                        "Estado: Imagen descifrada correctamente con RSA"
+                );
+
+        } catch (Exception ex) {
+
+                estadoLabel.setText(
+                        "Estado: Error al descifrar con RSA"
+                );
+
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Error al descifrar con RSA:\n"
+                        + ex.getMessage(),
+                        "Error RSA",
+                        JOptionPane.ERROR_MESSAGE
+                );
+
+                ex.printStackTrace();
+        }
+        }
+
+
 
     // ==========================================
     // 7. GUARDAR IMAGEN RECUPERADA

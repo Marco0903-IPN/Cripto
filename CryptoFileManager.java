@@ -11,13 +11,16 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import javax.crypto.SecretKey;
 
+import java.security.MessageDigest;
+
 public class CryptoFileManager {
 
     private static final String MAGIC = "ICRYPT01";
     private static final int VERSION = 2;
+    private static final int VERSION_RSA = 3;
 
     private static final int MAX_SALT = 64;
-    private static final int MAX_DATA = 100_000_000;
+    private static final int MAX_DATA = 150_000_000;
     private static final int LONGITUD_HMAC = 32;
 
     /*
@@ -95,6 +98,73 @@ public class CryptoFileManager {
         try (FileOutputStream salida = new FileOutputStream(destino)) {
             salida.write(contenido);
             salida.write(hmac);
+        }
+    }
+
+    /*
+     * MÉTODO 3:
+     * GUARDAR ARCHIVO RSA  
+     */
+
+    public static void guardarArchivoRSA(
+            File destino,
+            int ancho,
+            int alto,
+            byte[] datosCifrados
+    ) throws Exception {
+
+        if (destino == null ||
+                ancho <= 0 ||
+                alto <= 0 ||
+                datosCifrados == null ||
+                datosCifrados.length == 0 ||
+                datosCifrados.length > MAX_DATA) {
+
+            throw new IllegalArgumentException(
+                    "Datos RSA no validos."
+            );
+        }
+
+        ByteArrayOutputStream buffer =
+                new ByteArrayOutputStream();
+
+        try (DataOutputStream salida =
+                new DataOutputStream(buffer)) {
+
+            salida.write(MAGIC.getBytes(StandardCharsets.UTF_8));
+
+            salida.writeInt(VERSION_RSA);
+
+            salida.writeUTF("RSA");
+            salida.writeUTF("DIRECTO");
+
+            salida.writeInt(ancho);
+            salida.writeInt(alto);
+
+            // RSA no utiliza salt.
+            salida.writeInt(0);
+
+            // RSA no utiliza IV.
+            salida.writeInt(0);
+
+            // Datos cifrados.
+            salida.writeInt(datosCifrados.length);
+            salida.write(datosCifrados);
+        }
+
+        byte[] contenido = buffer.toByteArray();
+
+        // Calcular SHA-256 del contenido.
+        byte[] hash = MessageDigest
+                .getInstance("SHA-256")
+                .digest(contenido);
+
+        // Guardar contenido y hash.
+        try (FileOutputStream salida =
+                new FileOutputStream(destino)) {
+
+            salida.write(contenido);
+            salida.write(hash);
         }
     }
 
@@ -184,7 +254,7 @@ public class CryptoFileManager {
             // 2. Versión.
             int version = entrada.readInt();
 
-            if (version != VERSION) {
+            if (version != VERSION && version != VERSION_RSA) {
                 throw new IOException(
                     "Versión de archivo no compatible: " + version
                 );
@@ -195,19 +265,41 @@ public class CryptoFileManager {
 
             if (!algoritmo.equals("AES") &&
                     !algoritmo.equals("DES") &&
-                    !algoritmo.equals("HILL")) {
+                    !algoritmo.equals("HILL") &&
+                    !algoritmo.equals("RSA")) {
 
                 throw new IOException("Algoritmo desconocido.");
+            }
+
+            if (version == VERSION_RSA && !algoritmo.equals("RSA")) {
+
+                throw new IOException(
+                        "La versión 3 solamente admite archivos RSA."
+                );
+            }
+
+            if (version == VERSION && algoritmo.equals("RSA")) {
+
+                throw new IOException(
+                        "Los archivos RSA requieren la versión 3."
+                );
             }
 
             // 4. Modo.
             String modo = entrada.readUTF();
 
-            if (!modo.equals("ECB") &&
-                    !modo.equals("CBC") &&
-                    !modo.equals("CFB")) {
+            if (algoritmo.equals("RSA")){
+                if (!modo.equals("DIRECTO")) {
+                    throw new IOException("Modo RSA no válido.");
+                }
+            
+            } else {
+                if (!modo.equals("ECB") &&
+                        !modo.equals("CBC") &&
+                        !modo.equals("CFB")) {
 
-                throw new IOException("Modo de operación desconocido.");
+                    throw new IOException("Modo de operación desconocido.");
+                }
             }
 
             // 5. Dimensiones.
@@ -223,10 +315,18 @@ public class CryptoFileManager {
             // 6. Salt.
             int longitudSalt = entrada.readInt();
 
-            if (longitudSalt <= 0 ||
-                    longitudSalt > MAX_SALT) {
+            if (algoritmo.equals("RSA")) {
+                
+                if (longitudSalt != 0 ) {
+                    throw new IOException("RSA no debe contener salt.");
+                }
+            } else {            
+                
+                if (longitudSalt <= 0 ||
+                        longitudSalt > MAX_SALT) {
 
-                throw new IOException("Salt no válido.");
+                    throw new IOException("Salt no válido.");
+                }
             }
 
             byte[] salt = new byte[longitudSalt];
@@ -235,39 +335,48 @@ public class CryptoFileManager {
             // 7. IV.
             int longitudIV = entrada.readInt();
 
-            int ivEsperado;
-
-            switch (algoritmo) {
-                case "AES":
-                    ivEsperado = 16;
-                    break;
-
-                case "DES":
-                    ivEsperado = 8;
-                    break;
-
-                case "HILL":
-                    ivEsperado = 2;
-                    break;
-
-                default:
-                    throw new IOException("Algoritmo desconocido.");
-            }
-
-            if (modo.equals("ECB")) {
-
+            if (algoritmo.equals("RSA")) {
+                
                 if (longitudIV != 0) {
-                    throw new IOException(
-                        "El modo ECB no debe contener IV."
-                    );
+                    throw new IOException("RSA no debe contener IV.");
                 }
-
+            
             } else {
 
-                if (longitudIV != ivEsperado) {
-                    throw new IOException(
-                        "Longitud de IV incorrecta."
-                    );
+                int ivEsperado;
+
+                switch (algoritmo) {
+                    case "AES":
+                        ivEsperado = 16;
+                        break;
+
+                    case "DES":
+                        ivEsperado = 8;
+                        break;
+
+                    case "HILL":
+                        ivEsperado = 2;
+                        break;
+
+                    default:
+                        throw new IOException("Algoritmo desconocido.");
+                }
+
+                if (modo.equals("ECB")) {
+
+                    if (longitudIV != 0) {
+                        throw new IOException(
+                            "El modo ECB no debe contener IV."
+                        );
+                    }
+
+                } else {
+
+                    if (longitudIV != ivEsperado) {
+                        throw new IOException(
+                            "Longitud de IV incorrecta."
+                        );
+                    }
                 }
             }
 
@@ -299,6 +408,14 @@ public class CryptoFileManager {
 
             byte[] datos = new byte[longitudDatos];
             entrada.readFully(datos);
+
+            if (algoritmo.equals("RSA") &&
+                    datos.length % 256 != 0) {
+
+                throw new IOException(
+                    "La longitud de los datos RSA no es válida."
+                );
+            }
 
             // 9. HMAC.
             byte[] hmac = new byte[LONGITUD_HMAC];
