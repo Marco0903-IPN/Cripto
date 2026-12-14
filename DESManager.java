@@ -1,6 +1,6 @@
-
 import java.security.SecureRandom;
 import java.util.Arrays;
+import java.util.HexFormat;
 import javax.crypto.Cipher;
 import javax.crypto.Mac;
 import javax.crypto.SecretKey;
@@ -13,7 +13,9 @@ import javax.crypto.spec.SecretKeySpec;
 public class DESManager {
 
     private static final int ITERACIONES = 600000;
-    private static final int LONGITUD_SALT = 16;
+    public static final int LONGITUD_SALT = 16;
+    public static final int LONGITUD_IV = 8;
+    public static final int LONGITUD_CLAVE_BYTES = 8;
     private static final int LONGITUD_CLAVE_DES = 64;
     private static final int LONGITUD_CLAVE_HMAC = 256;
 
@@ -44,11 +46,100 @@ public class DESManager {
     // Genera un IV de 8 bytes para DES.
     public static byte[] generarIV() {
 
-        byte[] iv = new byte[8];
+        byte[] iv = new byte[LONGITUD_IV];
 
         RANDOM.nextBytes(iv);
 
         return iv;
+    }
+
+    // Genera una clave DES aleatoria de 64 bits (56 efectivos) verificando que no sea debil ni semi-debil.
+    public static SecretKey generarClaveAleatoria() throws Exception {
+
+        byte[] bytes = new byte[LONGITUD_CLAVE_BYTES];
+
+        try {
+            while (true) {
+                RANDOM.nextBytes(bytes);
+                if (!DESKeySpec.isWeak(bytes, 0) && !DESKeySpec.isSemiWeak(bytes, 0)) {
+                    return construirClaveDesdeBytes(bytes);
+                }
+            }
+        } finally {
+            Arrays.fill(bytes, (byte) 0);
+        }
+    }
+
+    // Construye y valida una clave DES desde 8 bytes.
+    public static SecretKey construirClaveDesdeBytes(byte[] bytesClave) throws Exception {
+
+        validarClaveDES(bytesClave);
+
+        DESKeySpec especificacionDES = new DESKeySpec(bytesClave);
+        SecretKeyFactory fabricaDES = SecretKeyFactory.getInstance("DES");
+        return fabricaDES.generateSecret(especificacionDES);
+    }
+
+    // Construye y valida una clave DES desde una cadena hexadecimal de 16 caracteres.
+    public static SecretKey construirClaveDesdeHex(String hex) throws Exception {
+
+        byte[] bytes = parsearHex(hex);
+        try {
+            return construirClaveDesdeBytes(bytes);
+        } finally {
+            Arrays.fill(bytes, (byte) 0);
+        }
+    }
+
+    // Valida longitud (8 bytes) y rechaza claves debiles y semi-debiles mediante DESKeySpec.
+    public static void validarClaveDES(byte[] bytesClave) throws Exception {
+
+        if (bytesClave == null || bytesClave.length != LONGITUD_CLAVE_BYTES) {
+            throw new IllegalArgumentException(
+                    "La clave DES debe tener exactamente 8 bytes (64 bits / 56 efectivos)."
+            );
+        }
+
+        if (DESKeySpec.isWeak(bytesClave, 0)) {
+            throw new IllegalArgumentException(
+                    "Clave DES rechazada: es una clave DEBIL conocida (DESKeySpec.isWeak)."
+            );
+        }
+
+        if (DESKeySpec.isSemiWeak(bytesClave, 0)) {
+            throw new IllegalArgumentException(
+                    "Clave DES rechazada: es una clave SEMI-DEBIL conocida (DESKeySpec.isSemiWeak)."
+            );
+        }
+    }
+
+    public static void validarClaveDES(SecretKey clave) throws Exception {
+
+        if (clave == null) {
+            throw new IllegalArgumentException("La clave DES no puede ser nula.");
+        }
+
+        byte[] encoded = clave.getEncoded();
+        if (encoded == null) {
+            throw new IllegalArgumentException("No se pudo extraer el material de la clave DES.");
+        }
+
+        try {
+            validarClaveDES(encoded);
+        } finally {
+            Arrays.fill(encoded, (byte) 0);
+        }
+    }
+
+    public static String obtenerResumenClave(SecretKey clave) throws Exception {
+
+        validarClaveDES(clave);
+        byte[] encoded = clave.getEncoded();
+        try {
+            return "DES 64 bits (56 efectivos) | No debil / No semi-debil | Hex: " + formatearHex(encoded);
+        } finally {
+            Arrays.fill(encoded, (byte) 0);
+        }
     }
 
     // Deriva las claves DES y HMAC desde una contraseña.
@@ -89,6 +180,9 @@ public class DESManager {
 
             // Separar los primeros 8 bytes para DES.
             bytesDES = Arrays.copyOfRange(bytesClave, 0, 8);
+
+            // Validar que la clave derivada no sea debil ni semi-debil.
+            validarClaveDES(bytesDES);
 
             // Separar los siguientes 32 bytes para HMAC.
             bytesHMAC = Arrays.copyOfRange(bytesClave, 8, 40);
@@ -158,6 +252,10 @@ public class DESManager {
             byte[] hmacRecibido
     ) throws Exception {
 
+        if (hmacRecibido == null) {
+            return false;
+        }
+
         byte[] hmacCalculado = generarHMAC(datos, claveHMAC);
 
         return java.security.MessageDigest.isEqual(
@@ -215,6 +313,8 @@ public class DESManager {
             );
         }
 
+        validarClaveDES(clave);
+
         if (modo == null) {
             throw new IllegalArgumentException(
                     "El modo de cifrado es obligatorio."
@@ -264,12 +364,35 @@ public class DESManager {
     }
 
     // Comprueba que el IV tenga exactamente 8 bytes.
-    private static void validarIV(byte[] iv) {
+    public static void validarIV(byte[] iv) {
 
-        if (iv == null || iv.length != 8) {
+        if (iv == null || iv.length != LONGITUD_IV) {
             throw new IllegalArgumentException(
                     "DES requiere un IV de 8 bytes para CBC y CFB."
             );
         }
+    }
+
+    public static String formatearHex(byte[] datos) {
+
+        if (datos == null || datos.length == 0) {
+            return "-";
+        }
+
+        return HexFormat.of().withUpperCase().formatHex(datos);
+    }
+
+    public static byte[] parsearHex(String hex) {
+
+        if (hex == null || hex.isBlank()) {
+            throw new IllegalArgumentException("La cadena hexadecimal no puede estar vacia.");
+        }
+
+        String limpio = hex.replaceAll("\\s+", "");
+        if (limpio.length() % 2 != 0) {
+            throw new IllegalArgumentException("La cadena hexadecimal debe tener longitud par.");
+        }
+
+        return HexFormat.of().parseHex(limpio);
     }
 }
