@@ -16,9 +16,11 @@ javac -version
 Desde la carpeta raíz del proyecto:
 
 ```bash
-javac *.java
+javac -encoding UTF-8 *.java
 java Main
 ```
+
+La interfaz usa Nimbus, incluido en el JDK, así que no requiere librerías externas.
 
 Los archivos generados en pruebas (`*.icrypt`, `*.key`, `*_visual.png`, `imagen_descifrada*.png`) y los compilados (`*.class`) quedan excluidos en `.gitignore`.
 
@@ -27,6 +29,8 @@ Los archivos generados en pruebas (`*.icrypt`, `*.key`, `*_visual.png`, `imagen_
 | Archivo | Responsabilidad |
 | :--- | :--- |
 | `Main.java` | Ventana principal en Java Swing, flujo de carga, cifrado y descifrado, vista comparativa y ejecución en segundo plano con `SwingWorker`. |
+| `Tema.java` | Apariencia de la interfaz sobre Nimbus: colores, tipografías y estilo de botones, campos, tarjetas y pestañas. |
+| `VisorImagen.java` | Cada una de las tres vistas (original, cifrada, descifrada): escalado proporcional, descripción y primeros bytes. |
 | `ImageManager.java` | Validación de imágenes (`BMP`, `PNG`, `JPG`, `JPEG`) por magic bytes e `ImageReader`, extracción de metadatos (dimensiones, tamaño en bytes, bytes RGBA) y conversión entre píxeles y bytes. |
 | `HillManager.java` | Cifrado clásico de Hill sobre $\mathbb{Z}_{256}$ con matrices $2\times 2$, validación $\text{MCD}(\det(K), 256) = 1$, inversa modular con el algoritmo extendido de Euclides y modos `ECB`, `CBC` y `CFB`. |
 | `DESManager.java` | Cifrado simétrico DES (bloques de 64 bits, clave de 56 bits más 8 bits de paridad), derivación `PBKDF2`, `HMAC-SHA256` y modos `ECB`, `CBC` y `CFB`. |

@@ -1,6 +1,6 @@
 import java.awt.BorderLayout;
 import java.awt.Color;
-import java.awt.Font;
+import java.awt.Dimension;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -8,17 +8,13 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.util.function.BiConsumer;
-import javax.swing.BorderFactory;
-import javax.swing.BoxLayout;
+import javax.swing.Box;
 import javax.swing.JButton;
 import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
-import javax.swing.SwingConstants;
-import javax.swing.border.EmptyBorder;
-import javax.swing.border.TitledBorder;
 
 public class InfoHashPanel extends JPanel {
 
@@ -40,7 +36,7 @@ public class InfoHashPanel extends JPanel {
 
     private final JTextField hashOriginalField = crearCampoHash();
     private final JTextField hashRecuperadaField = crearCampoHash();
-    private final JLabel estadoBadge = new JLabel("Sin validacion de hash", SwingConstants.CENTER);
+    private final JLabel estadoBadge = new Tema.Insignia("Sin validacion de hash");
     private final JButton cargarOriginalBtn = new JButton("Cargar original para comparar");
 
     private BufferedImage imagenOriginalActual;
@@ -50,9 +46,21 @@ public class InfoHashPanel extends JPanel {
     private BiConsumer<BufferedImage, File> onOriginalCargada;
 
     public InfoHashPanel() {
-        setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
-        add(crearPanelInformacion());
-        add(crearPanelHashes());
+        setLayout(new GridBagLayout());
+        setOpaque(false);
+
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.fill = GridBagConstraints.BOTH;
+        gbc.weightx = 0.4;
+        gbc.weighty = 1;
+        gbc.insets = new Insets(0, 0, 0, 12);
+        add(crearPanelInformacion(), gbc);
+
+        gbc.weightx = 0.6;
+        gbc.insets = new Insets(0, 0, 0, 0);
+        add(crearPanelHashes(), gbc);
+
+        Tema.secundario(cargarOriginalBtn);
         actualizarEstadoBadge(
                 "Sin imagen cargada",
                 COLOR_NEUTRO_BG,
@@ -82,6 +90,8 @@ public class InfoHashPanel extends JPanel {
         this.imagenOriginalActual = imagen;
         this.hashOriginalActual = HashValidator.calcularSHA256Imagen(imagen);
         hashOriginalField.setText(hashOriginalActual);
+        hashOriginalField.setToolTipText(hashOriginalActual);
+        hashOriginalField.setCaretPosition(0);
 
         if (imagenRecuperadaActual != null) {
             HashValidator.ResultadoValidacionHash resultado =
@@ -134,6 +144,9 @@ public class InfoHashPanel extends JPanel {
         this.hashRecuperadaActual = resultado.hashRecuperada();
         hashOriginalField.setText(hashOriginalActual);
         hashRecuperadaField.setText(hashRecuperadaActual);
+        hashOriginalField.setCaretPosition(0);
+        hashRecuperadaField.setCaretPosition(0);
+        hashRecuperadaField.setToolTipText(hashRecuperadaActual);
         cargarOriginalBtn.setVisible(false);
 
         if (resultado.coinciden()) {
@@ -149,6 +162,22 @@ public class InfoHashPanel extends JPanel {
                     COLOR_ROJO_FG
             );
         }
+    }
+
+    /** Descarta la imagen recuperada y conserva los datos de la original. */
+    public void olvidarRecuperada() {
+        imagenRecuperadaActual = null;
+        hashRecuperadaActual = "";
+        hashRecuperadaField.setText("");
+        cargarOriginalBtn.setVisible(false);
+
+        actualizarEstadoBadge(
+                imagenOriginalActual != null
+                        ? "SHA-256 original calculado. Listo para cifrar."
+                        : "Sin imagen cargada",
+                COLOR_NEUTRO_BG,
+                COLOR_NEUTRO_FG
+        );
     }
 
     public void limpiar() {
@@ -211,18 +240,19 @@ public class InfoHashPanel extends JPanel {
 
     private JPanel crearPanelInformacion() {
         JPanel panel = new JPanel(new GridBagLayout());
-        panel.setBorder(new TitledBorder("Informacion de la imagen"));
+        Tema.tarjeta(panel, "Información de la imagen");
 
         GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(3, 8, 3, 8);
+        gbc.insets = new Insets(3, 0, 3, 12);
         gbc.anchor = GridBagConstraints.WEST;
 
-        agregarFilaInfo(panel, gbc, 0, "Archivo:", archivoValue, 0);
-        agregarFilaInfo(panel, gbc, 0, "Formato:", formatoValue, 2);
-        agregarFilaInfo(panel, gbc, 1, "Dimensiones:", dimensionesValue, 0);
-        agregarFilaInfo(panel, gbc, 1, "Pixeles:", pixelesValue, 2);
-        agregarFilaInfo(panel, gbc, 2, "Tamano en archivo:", tamanoArchivoValue, 0);
-        agregarFilaInfo(panel, gbc, 2, "Bytes RGBA:", bytesRGBAValue, 2);
+        agregarFilaInfo(panel, gbc, 0, "Archivo", archivoValue, 0);
+        agregarFilaInfo(panel, gbc, 0, "Formato", formatoValue, 2);
+        agregarFilaInfo(panel, gbc, 1, "Dimensiones", dimensionesValue, 0);
+        agregarFilaInfo(panel, gbc, 1, "Píxeles", pixelesValue, 2);
+        agregarFilaInfo(panel, gbc, 2, "Tamaño", tamanoArchivoValue, 0);
+        agregarFilaInfo(panel, gbc, 2, "Bytes RGBA", bytesRGBAValue, 2);
+        agregarRelleno(panel, 3);
 
         return panel;
     }
@@ -239,29 +269,32 @@ public class InfoHashPanel extends JPanel {
         gbc.gridx = colBase;
         gbc.weightx = 0;
         gbc.fill = GridBagConstraints.NONE;
-        JLabel lbl = new JLabel(etiqueta);
-        lbl.setFont(lbl.getFont().deriveFont(Font.BOLD));
-        panel.add(lbl, gbc);
+        panel.add(Tema.rotulo(etiqueta), gbc);
 
         gbc.gridx = colBase + 1;
         gbc.weightx = 0.5;
         gbc.fill = GridBagConstraints.HORIZONTAL;
+        // Ancho fijo de partida: un nombre largo se recorta y no descuadra la tarjeta.
+        valor.setPreferredSize(new Dimension(90, 18));
+        valor.setMinimumSize(new Dimension(60, 18));
+        valor.setFont(Tema.seminegrita(13f));
+        valor.addPropertyChangeListener("text", e -> valor.setToolTipText(valor.getText()));
         panel.add(valor, gbc);
     }
 
     private JPanel crearPanelHashes() {
         JPanel panel = new JPanel(new GridBagLayout());
-        panel.setBorder(new TitledBorder("Validacion de integridad (SHA-256 sobre pixeles RGBA)"));
+        Tema.tarjeta(panel, "Integridad (SHA-256 de los píxeles RGBA)");
 
         GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(4, 8, 4, 8);
+        gbc.insets = new Insets(3, 0, 3, 10);
         gbc.anchor = GridBagConstraints.WEST;
 
         gbc.gridy = 0;
         gbc.gridx = 0;
         gbc.weightx = 0;
         gbc.fill = GridBagConstraints.NONE;
-        panel.add(new JLabel("SHA-256 Original:"), gbc);
+        panel.add(Tema.rotulo("Original"), gbc);
 
         gbc.gridx = 1;
         gbc.weightx = 1.0;
@@ -272,7 +305,7 @@ public class InfoHashPanel extends JPanel {
         gbc.gridx = 0;
         gbc.weightx = 0;
         gbc.fill = GridBagConstraints.NONE;
-        panel.add(new JLabel("SHA-256 Recuperada:"), gbc);
+        panel.add(Tema.rotulo("Recuperada"), gbc);
 
         gbc.gridx = 1;
         gbc.weightx = 1.0;
@@ -280,9 +313,7 @@ public class InfoHashPanel extends JPanel {
         panel.add(hashRecuperadaField, gbc);
 
         JPanel barraEstado = new JPanel(new BorderLayout(8, 0));
-        estadoBadge.setOpaque(true);
-        estadoBadge.setFont(estadoBadge.getFont().deriveFont(Font.BOLD));
-        estadoBadge.setBorder(new EmptyBorder(6, 10, 6, 10));
+        barraEstado.setOpaque(false);
         barraEstado.add(estadoBadge, BorderLayout.CENTER);
         barraEstado.add(cargarOriginalBtn, BorderLayout.EAST);
 
@@ -291,25 +322,31 @@ public class InfoHashPanel extends JPanel {
         gbc.gridwidth = 2;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         panel.add(barraEstado, gbc);
+        agregarRelleno(panel, 3);
 
         return panel;
+    }
+
+    /** Fila vacia que empuja el contenido hacia arriba de la tarjeta. */
+    private static void agregarRelleno(JPanel panel, int fila) {
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridy = fila;
+        gbc.weighty = 1;
+        panel.add(Box.createGlue(), gbc);
     }
 
     private void actualizarEstadoBadge(String texto, Color fondo, Color textoColor) {
         estadoBadge.setText(texto);
         estadoBadge.setBackground(fondo);
         estadoBadge.setForeground(textoColor);
-        estadoBadge.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(textoColor.brighter(), 1),
-                new EmptyBorder(5, 10, 5, 10)
-        ));
     }
 
     private static JTextField crearCampoHash() {
-        JTextField campo = new JTextField();
+        JTextField campo = new JTextField(16);
         campo.setEditable(false);
-        campo.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
-        campo.setBackground(Color.WHITE);
+        campo.setFont(Tema.mono(12f));
+        campo.setMinimumSize(new Dimension(160, 28));
+        Tema.campo(campo);
         return campo;
     }
 }

@@ -1,7 +1,6 @@
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.FlowLayout;
-import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
@@ -14,7 +13,6 @@ import java.util.Arrays;
 import java.util.HexFormat;
 import javax.crypto.SecretKey;
 import javax.swing.BorderFactory;
-import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JFileChooser;
@@ -22,8 +20,6 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
-import javax.swing.SwingConstants;
-import javax.swing.border.EmptyBorder;
 import javax.swing.border.TitledBorder;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
@@ -46,8 +42,8 @@ public class KeyPanel extends JPanel {
     private final JTextField[][] hillCamposInv = new JTextField[2][2];
     private final JLabel hillDetLabel = new JLabel("det(K) mod 256: -");
     private final JLabel hillMcdLabel = new JLabel("MCD(det(K), 256): -");
-    private final JButton generarHillBtn = new JButton("Generar Matriz 2x2");
-    private final JButton validarHillBtn = new JButton("Validar Matriz K");
+    private final JButton generarHillBtn = new JButton("Generar matriz 2×2");
+    private final JButton validarHillBtn = new JButton("Validar matriz K");
 
     // ==========================================
     // CONTROLES RSA (.KEY)
@@ -56,10 +52,10 @@ public class KeyPanel extends JPanel {
     private final JComboBox<Integer> rsaBitsCombo = new JComboBox<>(new Integer[]{2048, 1024, 4096});
     private final JTextField rsaPublicaField = crearCampoMonospace(false);
     private final JTextField rsaPrivadaField = crearCampoMonospace(false);
-    private final JButton generarRsaBtn = new JButton("Generar Par .key");
-    private final JButton cargarPubRsaBtn = new JButton("Cargar Publica (.key)");
-    private final JButton cargarPrivRsaBtn = new JButton("Cargar Privada (.key)");
-    private final JButton validarParRsaBtn = new JButton("Validar Par RSA");
+    private final JButton generarRsaBtn = new JButton("Generar par .key");
+    private final JButton cargarPubRsaBtn = new JButton("Cargar pública (.key)");
+    private final JButton cargarPrivRsaBtn = new JButton("Cargar privada (.key)");
+    private final JButton validarParRsaBtn = new JButton("Validar par RSA");
 
     // ==========================================
     // CONTROLES PARAMETROS ACTIVOS (SALT, IV, LLAVES)
@@ -70,9 +66,9 @@ public class KeyPanel extends JPanel {
     private final JTextField saltHexField = crearCampoMonospace(false);
     private final JTextField ivHexField = crearCampoMonospace(true);
     private final JTextField claveSimetricaField = crearCampoMonospace(true);
-    private final JButton generarSaltIvBtn = new JButton("Generar Salt / IV");
-    private final JButton generarClaveSimBtn = new JButton("Generar / Validar Clave");
-    private final JLabel estadoBadge = new JLabel("Listo para configurar o validar llaves", SwingConstants.CENTER);
+    private final JButton generarSaltIvBtn = new JButton("Generar salt e IV");
+    private final JButton generarClaveSimBtn = new JButton("Generar o validar clave");
+    private final JLabel estadoBadge = new Tema.Insignia("Listo para configurar o validar llaves");
 
     // ==========================================
     // ESTADO INTERNO EN MEMORIA
@@ -94,13 +90,18 @@ public class KeyPanel extends JPanel {
     private SecretKey claveSimetricaActual;
 
     public KeyPanel() {
-        setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
-        setBorder(new EmptyBorder(4, 4, 4, 4));
+        setLayout(new BorderLayout(0, 12));
+        setOpaque(false);
 
-        add(crearPanelHill());
-        add(crearPanelRSA());
-        add(crearPanelParametrosActivos());
+        JPanel modulos = new JPanel(new GridLayout(1, 2, 12, 0));
+        modulos.setOpaque(false);
+        modulos.add(crearPanelHill());
+        modulos.add(crearPanelRSA());
 
+        add(modulos, BorderLayout.CENTER);
+        add(crearPanelParametrosActivos(), BorderLayout.SOUTH);
+
+        aplicarEstilo();
         inicializarValoresPorDefecto();
         registrarEventos();
     }
@@ -111,17 +112,17 @@ public class KeyPanel extends JPanel {
 
     private JPanel crearPanelHill() {
         JPanel panel = new JPanel(new BorderLayout(10, 8));
-        panel.setBorder(new TitledBorder("Modulo Hill (Matriz K 2x2 e Inversa K^-1 en Z_256)"));
+        Tema.tarjeta(panel, "Hill: matriz 2×2 en Z_256");
 
         JPanel matricesGrid = new JPanel(new GridLayout(1, 2, 16, 0));
 
         // Subpanel Matriz K
         JPanel panelK = new JPanel(new GridLayout(2, 2, 6, 6));
-        panelK.setBorder(new TitledBorder("Matriz Clave K (0 - 255)"));
+        panelK.setBorder(new TitledBorder(BorderFactory.createEmptyBorder(), "Clave K (0 a 255)"));
         for (int i = 0; i < 2; i++) {
             for (int j = 0; j < 2; j++) {
                 JTextField tf = crearCampoMonospace(true);
-                tf.setHorizontalAlignment(SwingConstants.CENTER);
+                tf.setHorizontalAlignment(JTextField.CENTER);
                 tf.setToolTipText("Elemento K[" + i + "][" + j + "] en Z_256 (0..255)");
                 hillCamposK[i][j] = tf;
                 panelK.add(tf);
@@ -130,12 +131,11 @@ public class KeyPanel extends JPanel {
 
         // Subpanel Matriz Inversa K^-1
         JPanel panelInv = new JPanel(new GridLayout(2, 2, 6, 6));
-        panelInv.setBorder(new TitledBorder("Matriz Inversa K^-1 (mod 256)"));
+        panelInv.setBorder(new TitledBorder(BorderFactory.createEmptyBorder(), "Inversa K⁻¹ (mod 256)"));
         for (int i = 0; i < 2; i++) {
             for (int j = 0; j < 2; j++) {
                 JTextField tf = crearCampoMonospace(false);
-                tf.setHorizontalAlignment(SwingConstants.CENTER);
-                tf.setBackground(COLOR_NEUTRO_BG);
+                tf.setHorizontalAlignment(JTextField.CENTER);
                 hillCamposInv[i][j] = tf;
                 panelInv.add(tf);
             }
@@ -145,19 +145,20 @@ public class KeyPanel extends JPanel {
         matricesGrid.add(panelInv);
 
         // Barra inferior de informacion y botones Hill
-        JPanel barraInferior = new JPanel(new BorderLayout(8, 0));
-        JPanel infoDetPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 2));
-        hillDetLabel.setFont(hillDetLabel.getFont().deriveFont(Font.BOLD));
-        hillMcdLabel.setFont(hillMcdLabel.getFont().deriveFont(Font.BOLD));
+        JPanel barraInferior = new JPanel(new BorderLayout(0, 8));
+        JPanel infoDetPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 2));
+        hillDetLabel.setFont(Tema.seminegrita(13f));
+        hillMcdLabel.setFont(Tema.seminegrita(13f));
+        hillDetLabel.setBorder(Tema.margen(0, 0, 0, 18));
         infoDetPanel.add(hillDetLabel);
         infoDetPanel.add(hillMcdLabel);
 
-        JPanel botonesPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        JPanel botonesPanel = new JPanel(new GridLayout(1, 2, 8, 0));
         botonesPanel.add(generarHillBtn);
         botonesPanel.add(validarHillBtn);
 
-        barraInferior.add(infoDetPanel, BorderLayout.WEST);
-        barraInferior.add(botonesPanel, BorderLayout.EAST);
+        barraInferior.add(infoDetPanel, BorderLayout.NORTH);
+        barraInferior.add(botonesPanel, BorderLayout.SOUTH);
 
         panel.add(matricesGrid, BorderLayout.CENTER);
         panel.add(barraInferior, BorderLayout.SOUTH);
@@ -167,7 +168,7 @@ public class KeyPanel extends JPanel {
 
     private JPanel crearPanelRSA() {
         JPanel panel = new JPanel(new GridBagLayout());
-        panel.setBorder(new TitledBorder("Modulo Asimetrico RSA (Generacion y Carga de Archivos .key)"));
+        Tema.tarjeta(panel, "RSA: archivos .key");
 
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.insets = new Insets(4, 6, 4, 6);
@@ -178,7 +179,7 @@ public class KeyPanel extends JPanel {
         gbc.gridx = 0;
         gbc.weightx = 0;
         gbc.fill = GridBagConstraints.NONE;
-        panel.add(new JLabel("Llave Publica (.key):"), gbc);
+        panel.add(Tema.rotulo("Pública"), gbc);
 
         gbc.gridx = 1;
         gbc.weightx = 1.0;
@@ -191,7 +192,7 @@ public class KeyPanel extends JPanel {
         gbc.gridx = 0;
         gbc.weightx = 0;
         gbc.fill = GridBagConstraints.NONE;
-        panel.add(new JLabel("Llave Privada (.key):"), gbc);
+        panel.add(Tema.rotulo("Privada"), gbc);
 
         gbc.gridx = 1;
         gbc.weightx = 1.0;
@@ -200,17 +201,28 @@ public class KeyPanel extends JPanel {
         panel.add(rsaPrivadaField, gbc);
 
         // Fila 2: Controles RSA
-        JPanel accionesRsa = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        accionesRsa.add(new JLabel("Bits:"));
-        accionesRsa.add(rsaBitsCombo);
-        accionesRsa.add(generarRsaBtn);
-        accionesRsa.add(cargarPubRsaBtn);
-        accionesRsa.add(cargarPrivRsaBtn);
+        JPanel generarRsa = new JPanel(new BorderLayout(8, 0));
+        JPanel bitsPanel = new JPanel(new BorderLayout(6, 0));
+        bitsPanel.add(Tema.rotulo("Bits"), BorderLayout.WEST);
+        rsaBitsCombo.setPreferredSize(new java.awt.Dimension(86, 32));
+        bitsPanel.add(rsaBitsCombo, BorderLayout.CENTER);
+        generarRsa.add(bitsPanel, BorderLayout.WEST);
+        generarRsa.add(generarRsaBtn, BorderLayout.CENTER);
+
+        JPanel cargarRsa = new JPanel(new GridLayout(1, 2, 8, 0));
+        cargarRsa.add(cargarPubRsaBtn);
+        cargarRsa.add(cargarPrivRsaBtn);
+
+        JPanel accionesRsa = new JPanel(new GridLayout(3, 1, 0, 8));
+        accionesRsa.add(generarRsa);
+        accionesRsa.add(cargarRsa);
         accionesRsa.add(validarParRsaBtn);
 
         gbc.gridy = 2;
         gbc.gridx = 0;
         gbc.gridwidth = 2;
+        gbc.weighty = 1;
+        gbc.anchor = GridBagConstraints.SOUTH;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         panel.add(accionesRsa, gbc);
 
@@ -219,19 +231,21 @@ public class KeyPanel extends JPanel {
 
     private JPanel crearPanelParametrosActivos() {
         JPanel panel = new JPanel(new GridBagLayout());
-        panel.setBorder(new TitledBorder("Parametros Activos (Salt, IV, Claves Simetricas y Validacion)"));
+        Tema.tarjeta(panel, "Parámetros activos");
 
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.insets = new Insets(4, 6, 4, 6);
         gbc.anchor = GridBagConstraints.WEST;
 
         // Fila 0: Algoritmo y Modo activos
-        JPanel contextoPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
-        algoritmoActivoValue.setFont(algoritmoActivoValue.getFont().deriveFont(Font.BOLD));
-        modoActivoValue.setFont(modoActivoValue.getFont().deriveFont(Font.BOLD));
-        contextoPanel.add(new JLabel("Algoritmo activo:"));
+        JPanel contextoPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        algoritmoActivoValue.setFont(Tema.seminegrita(13f));
+        modoActivoValue.setFont(Tema.seminegrita(13f));
+        algoritmoActivoValue.setBorder(Tema.margen(0, 6, 0, 22));
+        modoActivoValue.setBorder(Tema.margen(0, 6, 0, 0));
+        contextoPanel.add(Tema.rotulo("Algoritmo"));
         contextoPanel.add(algoritmoActivoValue);
-        contextoPanel.add(new JLabel("|   Modo activo:"));
+        contextoPanel.add(Tema.rotulo("Modo"));
         contextoPanel.add(modoActivoValue);
 
         gbc.gridy = 0;
@@ -246,7 +260,7 @@ public class KeyPanel extends JPanel {
         gbc.gridx = 0;
         gbc.weightx = 0;
         gbc.fill = GridBagConstraints.NONE;
-        panel.add(new JLabel("Salt (16 bytes Hex):"), gbc);
+        panel.add(Tema.rotulo("Salt (16 bytes, hex)"), gbc);
 
         gbc.gridx = 1;
         gbc.weightx = 1.0;
@@ -263,7 +277,7 @@ public class KeyPanel extends JPanel {
         gbc.gridx = 0;
         gbc.weightx = 0;
         gbc.fill = GridBagConstraints.NONE;
-        panel.add(new JLabel("Vector IV (Hex):"), gbc);
+        panel.add(Tema.rotulo("Vector IV (hex)"), gbc);
 
         gbc.gridx = 1;
         gbc.gridwidth = 2;
@@ -277,7 +291,7 @@ public class KeyPanel extends JPanel {
         gbc.gridx = 0;
         gbc.weightx = 0;
         gbc.fill = GridBagConstraints.NONE;
-        panel.add(new JLabel("Clave AES/DES (Hex):"), gbc);
+        panel.add(Tema.rotulo("Clave AES/DES (hex)"), gbc);
 
         gbc.gridx = 1;
         gbc.weightx = 1.0;
@@ -291,8 +305,6 @@ public class KeyPanel extends JPanel {
         panel.add(generarClaveSimBtn, gbc);
 
         // Fila 4: Badge de estado
-        estadoBadge.setOpaque(true);
-        estadoBadge.setFont(estadoBadge.getFont().deriveFont(Font.BOLD));
         actualizarEstadoBadge("Parametros listos para operar", COLOR_NEUTRO_BG, COLOR_NEUTRO_FG);
 
         gbc.gridy = 4;
@@ -303,6 +315,36 @@ public class KeyPanel extends JPanel {
         panel.add(estadoBadge, gbc);
 
         return panel;
+    }
+
+    private void aplicarEstilo() {
+        Tema.transparentar(this);
+
+        Tema.primario(generarHillBtn);
+        Tema.primario(generarRsaBtn);
+        Tema.primario(generarClaveSimBtn);
+        for (JButton boton : new JButton[]{
+            validarHillBtn, cargarPubRsaBtn, cargarPrivRsaBtn, validarParRsaBtn, generarSaltIvBtn
+        }) {
+            Tema.secundario(boton);
+        }
+
+        Tema.combo(rsaBitsCombo);
+
+        for (JTextField[][] matriz : new JTextField[][][]{hillCamposK, hillCamposInv}) {
+            for (JTextField[] fila : matriz) {
+                for (JTextField campo : fila) {
+                    campo.setFont(Tema.mono(16f));
+                    Tema.campo(campo);
+                }
+            }
+        }
+
+        for (JTextField campo : new JTextField[]{
+            rsaPublicaField, rsaPrivadaField, saltHexField, ivHexField, claveSimetricaField
+        }) {
+            Tema.campo(campo);
+        }
     }
 
     // ==========================================
@@ -472,7 +514,11 @@ public class KeyPanel extends JPanel {
             this.archivoPrivadaRSA = privFile;
 
             rsaPublicaField.setText(pubFile.getName() + " | " + RSAManager.obtenerResumenLlave(llavePublicaRSA));
+            rsaPublicaField.setCaretPosition(0);
+            rsaPublicaField.setToolTipText(rsaPublicaField.getText());
             rsaPrivadaField.setText(privFile.getName() + " | " + RSAManager.obtenerResumenLlave(llavePrivadaRSA));
+            rsaPrivadaField.setCaretPosition(0);
+            rsaPrivadaField.setToolTipText(rsaPrivadaField.getText());
 
             actualizarEstadoBadge(
                     "Par RSA-" + bits + " generado y validado: " + pubFile.getName() + " / " + privFile.getName(),
@@ -509,6 +555,8 @@ public class KeyPanel extends JPanel {
             this.llavePublicaRSA = pub;
             this.archivoPublicaRSA = archivo;
             rsaPublicaField.setText(archivo.getName() + " | " + RSAManager.obtenerResumenLlave(pub));
+            rsaPublicaField.setCaretPosition(0);
+            rsaPublicaField.setToolTipText(rsaPublicaField.getText());
 
             if (llavePrivadaRSA != null) {
                 validarParRSA();
@@ -549,6 +597,8 @@ public class KeyPanel extends JPanel {
             this.llavePrivadaRSA = priv;
             this.archivoPrivadaRSA = archivo;
             rsaPrivadaField.setText(archivo.getName() + " | " + RSAManager.obtenerResumenLlave(priv));
+            rsaPrivadaField.setCaretPosition(0);
+            rsaPrivadaField.setToolTipText(rsaPrivadaField.getText());
 
             if (llavePublicaRSA != null) {
                 validarParRSA();
@@ -824,17 +874,12 @@ public class KeyPanel extends JPanel {
         estadoBadge.setText(texto);
         estadoBadge.setBackground(fondo);
         estadoBadge.setForeground(textoColor);
-        estadoBadge.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(textoColor.brighter(), 1),
-                new EmptyBorder(5, 10, 5, 10)
-        ));
     }
 
     private static JTextField crearCampoMonospace(boolean editable) {
-        JTextField campo = new JTextField();
+        JTextField campo = new JTextField(8);
         campo.setEditable(editable);
-        campo.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
-        campo.setBackground(editable ? Color.WHITE : COLOR_NEUTRO_BG);
+        campo.setFont(Tema.mono(12f));
         return campo;
     }
 

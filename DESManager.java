@@ -61,7 +61,7 @@ public class DESManager {
         try {
             while (true) {
                 RANDOM.nextBytes(bytes);
-                if (!DESKeySpec.isWeak(bytes, 0) && !DESKeySpec.isSemiWeak(bytes, 0)) {
+                if (!DESKeySpec.isWeak(bytes, 0)) {
                     return construirClaveDesdeBytes(bytes);
                 }
             }
@@ -100,15 +100,10 @@ public class DESManager {
             );
         }
 
+        // DESKeySpec.isWeak cubre tanto las llaves debiles como las semi-debiles.
         if (DESKeySpec.isWeak(bytesClave, 0)) {
             throw new IllegalArgumentException(
-                    "Clave DES rechazada: es una clave DEBIL conocida (DESKeySpec.isWeak)."
-            );
-        }
-
-        if (DESKeySpec.isSemiWeak(bytesClave, 0)) {
-            throw new IllegalArgumentException(
-                    "Clave DES rechazada: es una clave SEMI-DEBIL conocida (DESKeySpec.isSemiWeak)."
+                    "Clave DES rechazada: es una clave DEBIL o SEMI-DEBIL conocida (DESKeySpec.isWeak)."
             );
         }
     }
