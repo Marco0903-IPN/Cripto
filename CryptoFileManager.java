@@ -1,4 +1,3 @@
-
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
@@ -8,10 +7,9 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.Arrays;
 import javax.crypto.SecretKey;
-
-import java.security.MessageDigest;
 
 public class CryptoFileManager {
 
@@ -21,7 +19,7 @@ public class CryptoFileManager {
 
     private static final int MAX_SALT = 64;
     private static final int MAX_DATA = 150_000_000;
-    private static final int LONGITUD_HMAC = 32;
+    private static final int LONGITUD_VERIFICACION = 32; // 32 bytes tanto para HmacSHA256 como para SHA-256
 
     /*
      * MÉTODO 1:
@@ -54,7 +52,7 @@ public class CryptoFileManager {
 
     /*
      * MÉTODO 2:
-     * GUARDA ARCHIVOS UTILIZANDO AES, DES O HILL.
+     * GUARDA ARCHIVOS UTILIZANDO AES, DES O HILL CON HMAC-SHA-256.
      */
     public static void guardarArchivo(
             File destino,
@@ -89,7 +87,7 @@ public class CryptoFileManager {
             datosCifrados
         );
 
-        // HMAC-SHA-256 para comprobar integridad.
+        // HMAC-SHA-256 para comprobar autenticidad e integridad.
         byte[] hmac = AESManager.generarHMAC(
             contenido,
             claveHMAC
@@ -103,9 +101,8 @@ public class CryptoFileManager {
 
     /*
      * MÉTODO 3:
-     * GUARDAR ARCHIVO RSA  
+     * GUARDAR ARCHIVO RSA CON CHECKSUM SHA-256 (hashIntegridad).
      */
-
     public static void guardarArchivoRSA(
             File destino,
             int ancho,
@@ -154,17 +151,17 @@ public class CryptoFileManager {
 
         byte[] contenido = buffer.toByteArray();
 
-        // Calcular SHA-256 del contenido.
-        byte[] hash = MessageDigest
+        // Calcular checksum SHA-256 del contenido.
+        byte[] hashIntegridad = MessageDigest
                 .getInstance("SHA-256")
                 .digest(contenido);
 
-        // Guardar contenido y hash.
+        // Guardar contenido y checksum SHA-256.
         try (FileOutputStream salida =
                 new FileOutputStream(destino)) {
 
             salida.write(contenido);
-            salida.write(hash);
+            salida.write(hashIntegridad);
         }
     }
 
@@ -288,11 +285,10 @@ public class CryptoFileManager {
             // 4. Modo.
             String modo = entrada.readUTF();
 
-            if (algoritmo.equals("RSA")){
+            if (algoritmo.equals("RSA")) {
                 if (!modo.equals("DIRECTO")) {
                     throw new IOException("Modo RSA no válido.");
                 }
-            
             } else {
                 if (!modo.equals("ECB") &&
                         !modo.equals("CBC") &&
@@ -316,12 +312,10 @@ public class CryptoFileManager {
             int longitudSalt = entrada.readInt();
 
             if (algoritmo.equals("RSA")) {
-                
-                if (longitudSalt != 0 ) {
+                if (longitudSalt != 0) {
                     throw new IOException("RSA no debe contener salt.");
                 }
-            } else {            
-                
+            } else {
                 if (longitudSalt <= 0 ||
                         longitudSalt > MAX_SALT) {
 
@@ -336,11 +330,9 @@ public class CryptoFileManager {
             int longitudIV = entrada.readInt();
 
             if (algoritmo.equals("RSA")) {
-                
                 if (longitudIV != 0) {
                     throw new IOException("RSA no debe contener IV.");
                 }
-            
             } else {
 
                 int ivEsperado;
@@ -387,7 +379,7 @@ public class CryptoFileManager {
                 entrada.readFully(iv);
             }
 
-            // 8. Datos cifrados.
+            // 8. Datos cifrados (sin restriccion hardcoded % 256 para soportar RSA-1024/2048/4096).
             int longitudDatos = entrada.readInt();
 
             if (longitudDatos <= 0 ||
@@ -399,7 +391,7 @@ public class CryptoFileManager {
             }
 
             if (longitudDatos >
-                    entrada.available() - LONGITUD_HMAC) {
+                    entrada.available() - LONGITUD_VERIFICACION) {
 
                 throw new IOException(
                     "El archivo está incompleto o dañado."
@@ -409,17 +401,11 @@ public class CryptoFileManager {
             byte[] datos = new byte[longitudDatos];
             entrada.readFully(datos);
 
-            if (algoritmo.equals("RSA") &&
-                    datos.length % 256 != 0) {
-
-                throw new IOException(
-                    "La longitud de los datos RSA no es válida."
-                );
-            }
-
-            // 9. HMAC.
-            byte[] hmac = new byte[LONGITUD_HMAC];
-            entrada.readFully(hmac);
+            // 9. Código de verificación final (32 bytes):
+            //    - SHA-256 (hashIntegridad) para RSA
+            //    - HmacSHA256 (hmac) para AES / DES / HILL
+            byte[] codigoVerificacion = new byte[LONGITUD_VERIFICACION];
+            entrada.readFully(codigoVerificacion);
 
             if (entrada.available() != 0) {
                 throw new IOException(
@@ -427,14 +413,23 @@ public class CryptoFileManager {
                 );
             }
 
-            // 10. Contenido que será autenticado.
+            // 10. Contenido que será verificado/autenticado.
             int longitudAutenticada =
-                contenidoCompleto.length - LONGITUD_HMAC;
+                contenidoCompleto.length - LONGITUD_VERIFICACION;
 
             byte[] contenidoAutenticado = Arrays.copyOf(
                 contenidoCompleto,
                 longitudAutenticada
             );
+
+            byte[] hmac = null;
+            byte[] hashIntegridad = null;
+
+            if (algoritmo.equals("RSA")) {
+                hashIntegridad = codigoVerificacion;
+            } else {
+                hmac = codigoVerificacion;
+            }
 
             return new DatosCifrados(
                 algoritmo,
@@ -445,9 +440,26 @@ public class CryptoFileManager {
                 iv,
                 datos,
                 hmac,
+                hashIntegridad,
                 contenidoAutenticado
             );
         }
+    }
+
+    /*
+     * VERIFICA EL CHECKSUM SHA-256 DE UN ARCHIVO RSA.
+     */
+    public static boolean verificarIntegridadRSA(DatosCifrados datos) throws Exception {
+
+        if (datos == null || !datos.usaHashIntegridad()) {
+            return false;
+        }
+
+        byte[] hashCalculado = MessageDigest
+                .getInstance("SHA-256")
+                .digest(datos.contenidoAutenticado);
+
+        return MessageDigest.isEqual(hashCalculado, datos.hashIntegridad);
     }
 
     /*
@@ -555,6 +567,9 @@ public class CryptoFileManager {
 
     /*
      * CLASE PARA ALMACENAR LOS DATOS RECUPERADOS.
+     * Diferencia claramente:
+     *  - hmac: etiqueta HmacSHA256 (AES, DES, HILL).
+     *  - hashIntegridad: checksum SHA-256 (RSA).
      */
     public static class DatosCifrados {
 
@@ -567,7 +582,12 @@ public class CryptoFileManager {
         public final byte[] salt;
         public final byte[] iv;
         public final byte[] datos;
+
+        // Autenticacion HMAC-SHA-256 (solo AES, DES, HILL; null en RSA)
         public final byte[] hmac;
+
+        // Checksum SHA-256 de integridad (solo RSA; null en AES, DES, HILL)
+        public final byte[] hashIntegridad;
 
         public final byte[] contenidoAutenticado;
 
@@ -580,6 +600,7 @@ public class CryptoFileManager {
                 byte[] iv,
                 byte[] datos,
                 byte[] hmac,
+                byte[] hashIntegridad,
                 byte[] contenidoAutenticado
         ) {
 
@@ -592,9 +613,19 @@ public class CryptoFileManager {
             this.salt = salt;
             this.iv = iv;
             this.datos = datos;
+
             this.hmac = hmac;
+            this.hashIntegridad = hashIntegridad;
 
             this.contenidoAutenticado = contenidoAutenticado;
+        }
+
+        public boolean usaHmac() {
+            return hmac != null;
+        }
+
+        public boolean usaHashIntegridad() {
+            return hashIntegridad != null;
         }
     }
 }
