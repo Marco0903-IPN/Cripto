@@ -1,7 +1,7 @@
-
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Arrays;
+import java.util.HexFormat;
 import javax.crypto.Mac;
 import javax.crypto.SecretKey;
 import javax.crypto.SecretKeyFactory;
@@ -18,13 +18,13 @@ public class HillManager {
     private static final int LONGITUD_SALT = 16;
     private static final int LONGITUD_CLAVE_HMAC = 32;
 
-    private static final int MODULO = 256;
-    private static final int TAM_BLOQUE = 2;
+    public static final int MODULO = 256;
+    public static final int TAM_BLOQUE = 2;
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
     // ==========================================
-    // 2. CONTENEDOR DE CLAVES
+    // 2. CONTENEDORES DE CLAVES Y DIAGNOSTICO
     // ==========================================
 
     public static class Claves {
@@ -44,8 +44,18 @@ public class HillManager {
         }
     }
 
+    public record InfoMatrizHill(
+            int[][] matriz,
+            int determinante,
+            int mcd,
+            boolean invertible,
+            int inversoDeterminante,
+            int[][] matrizInversa,
+            String mensaje
+    ) {}
+
     // ==========================================
-    // 3. GENERAR SALT E IV
+    // 3. GENERAR SALT, IV Y MATRIZ ALEATORIA
     // ==========================================
 
     public static byte[] generarSalt() {
@@ -66,8 +76,25 @@ public class HillManager {
         return iv;
     }
 
+    public static int[][] generarMatrizAleatoria() {
+
+        while (true) {
+
+            int[][] candidata = {
+                    {RANDOM.nextInt(MODULO), RANDOM.nextInt(MODULO)},
+                    {RANDOM.nextInt(MODULO), RANDOM.nextInt(MODULO)}
+            };
+
+            int det = calcularDeterminante(candidata);
+
+            if (mcd(det, MODULO) == 1) {
+                return candidata;
+            }
+        }
+    }
+
     // ==========================================
-    // 4. DERIVAR CLAVES
+    // 4. DERIVAR CLAVES DESDE CONTRASEÑA
     // ==========================================
 
     public static Claves generarClaves(
@@ -86,17 +113,17 @@ public class HillManager {
             );
         }
 
-        // Se derivan 256 bits para HMAC y 24 bits
-        // adicionales para generar la matriz Hill.
-
+        // Se derivan 256 bits (32 bytes) para HMAC y 32 bits
+        // (4 bytes) para los elementos a, b, c, d de la matriz Hill.
         PBEKeySpec especificacion = new PBEKeySpec(
                 contraseña,
                 salt,
                 ITERACIONES,
-                280
+                (LONGITUD_CLAVE_HMAC + 4) * 8
         );
 
         byte[] derivada = null;
+        byte[] bytesHMAC = null;
 
         try {
 
@@ -110,9 +137,8 @@ public class HillManager {
             ).getEncoded();
 
             // Separar los primeros 32 bytes para HMAC.
-
-            byte[] bytesHMAC = Arrays.copyOfRange(
-                    derivada, 0, 32
+            bytesHMAC = Arrays.copyOfRange(
+                    derivada, 0, LONGITUD_CLAVE_HMAC
             );
 
             SecretKey claveHMAC = new SecretKeySpec(
@@ -120,26 +146,25 @@ public class HillManager {
                     "HmacSHA256"
             );
 
-            // Los siguientes tres bytes ayudan a generar
-            // los elementos variables de la matriz.
+            // Los siguientes 4 bytes forman la matriz 2x2 sin fijar a = 1.
+            int a = derivada[32] & 0xFF;
+            int b = derivada[33] & 0xFF;
+            int c = derivada[34] & 0xFF;
+            int d = derivada[35] & 0xFF;
 
-            int b = derivada[32] & 0xFF;
-            int c = derivada[33] & 0xFF;
-            int d = derivada[34] & 0xFF;
-
-            // La primera posición se mantiene en uno.
-            int a = 1;
-
-            // Se garantiza un determinante impar.
-            // Esto permite calcular su inverso módulo 256.
-
-            int determinante = Math.floorMod(
-                    a * d - b * c,
-                    MODULO
-            );
-
-            if (determinante % 2 == 0) {
-                d = (d + 1) % MODULO;
+            // Garantizar que det(K) = (a*d - b*c) mod 256 sea impar
+            // para que MCD(det(K), 256) == 1.
+            if ((b * c) % 2 == 0) {
+                if (a % 2 == 0) {
+                    a = (a + 1) % MODULO;
+                }
+                if (d % 2 == 0) {
+                    d = (d + 1) % MODULO;
+                }
+            } else {
+                if ((a * d) % 2 != 0) {
+                    d = (d + 1) % MODULO;
+                }
             }
 
             int[][] matriz = {
@@ -147,9 +172,8 @@ public class HillManager {
                     {c, d}
             };
 
+            validarMatriz(matriz);
             int[][] inversa = calcularInversa(matriz);
-
-            Arrays.fill(bytesHMAC, (byte) 0);
 
             return new Claves(
                     matriz,
@@ -161,6 +185,10 @@ public class HillManager {
 
             especificacion.clearPassword();
 
+            if (bytesHMAC != null) {
+                Arrays.fill(bytesHMAC, (byte) 0);
+            }
+
             if (derivada != null) {
                 Arrays.fill(derivada, (byte) 0);
             }
@@ -168,43 +196,118 @@ public class HillManager {
     }
 
     // ==========================================
-    // 5. CALCULAR INVERSO MODULAR
+    // 5. ALGORITMO EXTENDIDO DE EUCLIDES Y MCD
     // ==========================================
 
-    private static int calcularInversoModular(
+    public static int mcd(int a, int b) {
+
+        int x = Math.abs(a);
+        int y = Math.abs(b);
+
+        while (y != 0) {
+            int residuo = x % y;
+            x = y;
+            y = residuo;
+        }
+
+        return x;
+    }
+
+    /**
+     * Algoritmo Extendido de Euclides (AEE).
+     * Retorna un arreglo [mcd, x, y] tal que: a*x + b*y = mcd(a, b).
+     */
+    public static int[] algoritmoExtendidoEuclides(int a, int b) {
+
+        if (b == 0) {
+            return new int[]{Math.abs(a), a >= 0 ? 1 : -1, 0};
+        }
+
+        int rAnterior = a;
+        int rActual = b;
+
+        int xAnterior = 1;
+        int xActual = 0;
+
+        int yAnterior = 0;
+        int yActual = 1;
+
+        while (rActual != 0) {
+
+            int cociente = Math.floorDiv(rAnterior, rActual);
+
+            int rSiguiente = rAnterior - cociente * rActual;
+            rAnterior = rActual;
+            rActual = rSiguiente;
+
+            int xSiguiente = xAnterior - cociente * xActual;
+            xAnterior = xActual;
+            xActual = xSiguiente;
+
+            int ySiguiente = yAnterior - cociente * yActual;
+            yAnterior = yActual;
+            yActual = ySiguiente;
+        }
+
+        if (rAnterior < 0) {
+            rAnterior = -rAnterior;
+            xAnterior = -xAnterior;
+            yAnterior = -yAnterior;
+        }
+
+        return new int[]{rAnterior, xAnterior, yAnterior};
+    }
+
+    public static int calcularInversoModular(
             int numero,
             int modulo) {
 
-        numero = Math.floorMod(numero, modulo);
-
-        for (int i = 1; i < modulo; i++) {
-
-            if ((numero * i) % modulo == 1) {
-                return i;
-            }
+        if (modulo <= 1) {
+            throw new IllegalArgumentException(
+                    "El modulo debe ser mayor que 1."
+            );
         }
 
-        throw new IllegalArgumentException(
-                "No existe inverso modular."
-        );
+        int a = Math.floorMod(numero, modulo);
+        int[] aee = algoritmoExtendidoEuclides(a, modulo);
+
+        if (aee[0] != 1) {
+            throw new IllegalArgumentException(
+                    "No existe inverso modular porque MCD("
+                    + a + ", " + modulo + ") = " + aee[0] + " != 1."
+            );
+        }
+
+        return Math.floorMod(aee[1], modulo);
     }
 
     // ==========================================
-    // 6. CALCULAR MATRIZ INVERSA
+    // 6. DETERMINANTE, INVERSA Y CONSULTA DE MATRIZ
     // ==========================================
 
-    private static int[][] calcularInversa(
-            int[][] matriz) {
+    public static int calcularDeterminante(int[][] matriz) {
+
+        validarDimensionesYRango(matriz);
 
         int a = matriz[0][0];
         int b = matriz[0][1];
         int c = matriz[1][0];
         int d = matriz[1][1];
 
-        int determinante = Math.floorMod(
-                a * d - b * c,
-                MODULO
-        );
+        return Math.floorMod(a * d - b * c, MODULO);
+    }
+
+    public static int[][] calcularInversa(
+            int[][] matriz) {
+
+        validarMatriz(matriz);
+
+        int a = matriz[0][0];
+        int b = matriz[0][1];
+        int c = matriz[1][0];
+        int d = matriz[1][1];
+
+        int determinante = calcularDeterminante(matriz);
 
         int inversoDeterminante =
                 calcularInversoModular(
@@ -235,6 +338,44 @@ public class HillManager {
         );
 
         return inversa;
+    }
+
+    public static InfoMatrizHill analizarMatriz(int[][] matriz) {
+
+        validarDimensionesYRango(matriz);
+
+        int det = calcularDeterminante(matriz);
+        int divisor = mcd(det, MODULO);
+        boolean invertible = (divisor == 1);
+
+        if (!invertible) {
+            String msg = "NO INVERTIBLE en Z_256: det(K) = " + det
+                    + " (par), MCD(" + det + ", 256) = " + divisor + " != 1.";
+            return new InfoMatrizHill(
+                    copiarMatriz(matriz),
+                    det,
+                    divisor,
+                    false,
+                    -1,
+                    null,
+                    msg
+            );
+        }
+
+        int invDet = calcularInversoModular(det, MODULO);
+        int[][] inversa = calcularInversa(matriz);
+        String msg = "VALIDA en Z_256: det(K) = " + det
+                + " (impar), MCD(" + det + ", 256) = 1, det(K)^-1 = " + invDet + ".";
+
+        return new InfoMatrizHill(
+                copiarMatriz(matriz),
+                det,
+                divisor,
+                true,
+                invDet,
+                inversa,
+                msg
+        );
     }
 
     // ==========================================
@@ -290,11 +431,12 @@ public class HillManager {
             byte[] iv,
             boolean descifrar) {
 
+        String modoNormalizado = modo.toUpperCase();
         byte[] resultado = new byte[datos.length];
 
         byte[] anterior = new byte[TAM_BLOQUE];
 
-        if (!modo.equals("ECB")) {
+        if (!modoNormalizado.equals("ECB")) {
             System.arraycopy(
                     iv,
                     0,
@@ -312,11 +454,7 @@ public class HillManager {
             int primero;
             int segundo;
 
-            // ======================================
-            // ECB
-            // ======================================
-
-            if (modo.equals("ECB")) {
+            if (modoNormalizado.equals("ECB")) {
 
                 int[] bloque = multiplicar(
                         matriz,
@@ -327,19 +465,9 @@ public class HillManager {
                 primero = bloque[0];
                 segundo = bloque[1];
 
-            }
-
-            // ======================================
-            // CBC
-            // ======================================
-
-            else if (modo.equals("CBC")) {
+            } else if (modoNormalizado.equals("CBC")) {
 
                 if (!descifrar) {
-
-                    // Cifrado:
-                    // Primero se combina el bloque
-                    // con el bloque anterior.
 
                     x ^= anterior[0] & 0xFF;
                     y ^= anterior[1] & 0xFF;
@@ -358,10 +486,6 @@ public class HillManager {
 
                 } else {
 
-                    // Descifrado:
-                    // Se aplica la matriz inversa
-                    // y después se combina con el anterior.
-
                     int[] bloque = multiplicar(
                             matriz,
                             x,
@@ -377,13 +501,8 @@ public class HillManager {
                     anterior[0] = (byte) x;
                     anterior[1] = (byte) y;
                 }
-            }
 
-            // ======================================
-            // CFB
-            // ======================================
-
-            else {
+            } else {
 
                 int[] flujo = multiplicar(
                         matriz,
@@ -393,10 +512,6 @@ public class HillManager {
 
                 primero = x ^ flujo[0];
                 segundo = y ^ flujo[1];
-
-                // En CFB se guarda el bloque cifrado.
-                // Durante el descifrado se utiliza
-                // el bloque cifrado recibido.
 
                 if (!descifrar) {
 
@@ -445,7 +560,7 @@ public class HillManager {
     }
 
     // ==========================================
-    // 11. VALIDACIONES
+    // 11. VALIDACIONES Y UTILIDADES
     // ==========================================
 
     private static void validarDatos(
@@ -503,9 +618,10 @@ public class HillManager {
         }
     }
 
-    private static void validarMatriz(int[][] matriz) {
+    private static void validarDimensionesYRango(int[][] matriz) {
 
-        if (matriz.length != 2 ||
+        if (matriz == null ||
+            matriz.length != 2 ||
             matriz[0] == null ||
             matriz[1] == null ||
             matriz[0].length != 2 ||
@@ -521,19 +637,68 @@ public class HillManager {
 
                 if (valor < 0 || valor >= MODULO) {
                     throw new IllegalArgumentException(
-                            "Los valores deben estar entre 0 y 255."
+                            "Los valores de la matriz deben estar entre 0 y 255."
                     );
                 }
             }
         }
     }
 
-    private static int[][] copiarMatriz(int[][] matriz) {
+    public static void validarMatriz(int[][] matriz) {
+
+        validarDimensionesYRango(matriz);
+
+        int determinante = calcularDeterminante(matriz);
+        int divisor = mcd(determinante, MODULO);
+
+        if (divisor != 1) {
+            throw new IllegalArgumentException(
+                    "La matriz Hill no es invertible modulo 256: det(K) = "
+                    + determinante + ", MCD(" + determinante + ", 256) = "
+                    + divisor + " != 1 (el determinante debe ser impar)."
+            );
+        }
+    }
+
+    public static int[][] copiarMatriz(int[][] matriz) {
 
         return new int[][]{
                 Arrays.copyOf(matriz[0], 2),
                 Arrays.copyOf(matriz[1], 2)
         };
+    }
+
+    public static String formatearMatriz(int[][] matriz) {
+
+        if (matriz == null) {
+            return "No disponible";
+        }
+
+        return "[" + matriz[0][0] + ", " + matriz[0][1] + "]\n"
+             + "[" + matriz[1][0] + ", " + matriz[1][1] + "]";
+    }
+
+    public static String formatearHex(byte[] datos) {
+
+        if (datos == null || datos.length == 0) {
+            return "-";
+        }
+
+        return HexFormat.of().withUpperCase().formatHex(datos);
+    }
+
+    public static byte[] parsearHex(String hex) {
+
+        if (hex == null || hex.isBlank()) {
+            throw new IllegalArgumentException("La cadena hexadecimal no puede estar vacia.");
+        }
+
+        String limpio = hex.replaceAll("\\s+", "");
+        if (limpio.length() % 2 != 0) {
+            throw new IllegalArgumentException("La cadena hexadecimal debe tener longitud par.");
+        }
+
+        return HexFormat.of().parseHex(limpio);
     }
 
     // ==========================================
