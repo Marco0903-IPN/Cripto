@@ -2,12 +2,10 @@ import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.HexFormat;
-import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.Mac;
 import javax.crypto.SecretKey;
 import javax.crypto.SecretKeyFactory;
-import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.PBEKeySpec;
 import javax.crypto.spec.SecretKeySpec;
 
@@ -260,87 +258,55 @@ public class AESManager {
         );
     }
 
-    // Obtener la transformacion AES
-    private static String obtenerTransformacion(String modo) {
-
-        switch (modo.toUpperCase()) {
-
-            case "ECB":
-                return "AES/ECB/PKCS5Padding";
-
-            case "CBC":
-                return "AES/CBC/PKCS5Padding";
-
-            case "CFB":
-                return "AES/CFB8/NoPadding";
-
-            default:
-                throw new IllegalArgumentException(
-                    "Modo no valido: " + modo
-                );
-        }
-    }
-
-    // Cifrar datos
+    // Cifrar datos con modos de operación manuales
     public static byte[] cifrar(
             byte[] datos,
             SecretKey clave,
             String modo,
             byte[] iv) throws Exception {
 
-        validarClaveAES(clave);
-
-        Cipher cipher = Cipher.getInstance(
-            obtenerTransformacion(modo)
-        );
-
-        if (modo.equalsIgnoreCase("ECB")) {
-
-            cipher.init(Cipher.ENCRYPT_MODE, clave);
-
-        } else {
-
-            validarIV(iv);
-
-            cipher.init(
-                Cipher.ENCRYPT_MODE,
-                clave,
-                new IvParameterSpec(iv)
-            );
-        }
-
-        return cipher.doFinal(datos);
+        return procesar(datos, clave, modo, iv, true);
     }
 
-    // Descifrar datos
+    // Descifrar datos con modos de operación manuales
     public static byte[] descifrar(
             byte[] datosCifrados,
             SecretKey clave,
             String modo,
             byte[] iv) throws Exception {
 
-        validarClaveAES(clave);
+        return procesar(datosCifrados, clave, modo, iv, false);
+    }
 
-        Cipher cipher = Cipher.getInstance(
-            obtenerTransformacion(modo)
-        );
+    private static byte[] procesar(
+            byte[] datos,
+            SecretKey clave,
+            String modo,
+            byte[] iv,
+            boolean cifrar) throws Exception {
 
-        if (modo.equalsIgnoreCase("ECB")) {
-
-            cipher.init(Cipher.DECRYPT_MODE, clave);
-
-        } else {
-
-            validarIV(iv);
-
-            cipher.init(
-                Cipher.DECRYPT_MODE,
-                clave,
-                new IvParameterSpec(iv)
+        if (datos == null || clave == null) {
+            throw new IllegalArgumentException(
+                "Los datos y la clave son obligatorios."
             );
         }
 
-        return cipher.doFinal(datosCifrados);
+        validarClaveAES(clave);
+
+        if (modo == null) {
+            throw new IllegalArgumentException(
+                "El modo de cifrado es obligatorio."
+            );
+        }
+
+        if ("CBC".equalsIgnoreCase(modo) || "CFB".equalsIgnoreCase(modo)) {
+            validarIV(iv);
+        }
+
+        if (cifrar) {
+            return ModosOperacion.cifrar("AES", LONGITUD_IV, datos, clave, modo, iv);
+        }
+        return ModosOperacion.descifrar("AES", LONGITUD_IV, datos, clave, modo, iv);
     }
 
     // Validar el IV

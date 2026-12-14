@@ -1,12 +1,10 @@
 import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.HexFormat;
-import javax.crypto.Cipher;
 import javax.crypto.Mac;
 import javax.crypto.SecretKey;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.DESKeySpec;
-import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.PBEKeySpec;
 import javax.crypto.spec.SecretKeySpec;
 
@@ -259,7 +257,7 @@ public class DESManager {
         );
     }
 
-    // Cifra los datos utilizando DES.
+    // Cifra los datos utilizando DES con modos de operación manuales.
     public static byte[] cifrar(
             byte[] datos,
             SecretKey clave,
@@ -267,16 +265,10 @@ public class DESManager {
             byte[] iv
     ) throws Exception {
 
-        return procesar(
-                datos,
-                clave,
-                modo,
-                iv,
-                Cipher.ENCRYPT_MODE
-        );
+        return procesar(datos, clave, modo, iv, true);
     }
 
-    // Descifra los datos utilizando DES.
+    // Descifra los datos utilizando DES con modos de operación manuales.
     public static byte[] descifrar(
             byte[] datos,
             SecretKey clave,
@@ -284,22 +276,16 @@ public class DESManager {
             byte[] iv
     ) throws Exception {
 
-        return procesar(
-                datos,
-                clave,
-                modo,
-                iv,
-                Cipher.DECRYPT_MODE
-        );
+        return procesar(datos, clave, modo, iv, false);
     }
 
-    // Método central para cifrar o descifrar.
+    // Método central para validar entradas y delegar en los modos manuales.
     private static byte[] procesar(
             byte[] datos,
             SecretKey clave,
             String modo,
             byte[] iv,
-            int operacion
+            boolean cifrar
     ) throws Exception {
 
         if (datos == null || clave == null) {
@@ -316,46 +302,14 @@ public class DESManager {
             );
         }
 
-        String transformacion;
-
-        switch (modo.toUpperCase()) {
-
-            case "ECB":
-                transformacion = "DES/ECB/PKCS5Padding";
-                break;
-
-            case "CBC":
-                transformacion = "DES/CBC/PKCS5Padding";
-                validarIV(iv);
-                break;
-
-            case "CFB":
-                transformacion = "DES/CFB8/NoPadding";
-                validarIV(iv);
-                break;
-
-            default:
-                throw new IllegalArgumentException(
-                        "Modo DES no válido: " + modo
-                );
+        if ("CBC".equalsIgnoreCase(modo) || "CFB".equalsIgnoreCase(modo)) {
+            validarIV(iv);
         }
 
-        Cipher cipher = Cipher.getInstance(transformacion);
-
-        if ("ECB".equalsIgnoreCase(modo)) {
-
-            cipher.init(operacion, clave);
-
-        } else {
-
-            cipher.init(
-                    operacion,
-                    clave,
-                    new IvParameterSpec(iv)
-            );
+        if (cifrar) {
+            return ModosOperacion.cifrar("DES", LONGITUD_IV, datos, clave, modo, iv);
         }
-
-        return cipher.doFinal(datos);
+        return ModosOperacion.descifrar("DES", LONGITUD_IV, datos, clave, modo, iv);
     }
 
     // Comprueba que el IV tenga exactamente 8 bytes.
